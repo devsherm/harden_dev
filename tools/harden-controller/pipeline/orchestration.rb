@@ -260,7 +260,7 @@ class Pipeline
           wf = @state[:workflows][name]
           wf[:error] = sanitize_error(e.message)
           wf[:status] = "error"
-          add_error("Analysis failed for #{name}: #{e.message}")
+          add_error("Analysis failed for #{name}: #{e.message}", controller: name)
         end
       end
     end

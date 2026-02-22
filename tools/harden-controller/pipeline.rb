@@ -17,7 +17,7 @@ class Pipeline
     e_fixing_tests e_ci_checking e_fixing_ci e_verifying
     e_batch_applied e_batch_tested e_batch_ci_passed e_batch_complete
   ].freeze
-  CLAUDE_TIMEOUT = 120
+  CLAUDE_TIMEOUT = 450
   COMMAND_TIMEOUT = 60
   MAX_QUERIES = 50
   MAX_CLAUDE_CONCURRENCY = 12
@@ -263,8 +263,8 @@ class Pipeline
     }
   end
 
-  def add_error(msg)
-    @state[:errors] << { message: sanitize_error(msg), at: Time.now.iso8601 }
+  def add_error(msg, controller: nil)
+    @state[:errors] << { message: sanitize_error(msg), at: Time.now.iso8601, controller: controller }
   end
 
   # Drop oldest completed queries when over the cap (caller holds @mutex)

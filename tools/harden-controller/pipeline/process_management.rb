@@ -14,7 +14,7 @@ class Pipeline
               wf[:last_active_status] = wf[:status]
               wf[:error] = sanitize_error(e.message)
               wf[:status] = "error"
-              add_error("Thread failed for #{workflow_name}: #{e.message}")
+              add_error("Thread failed for #{workflow_name}: #{e.message}", controller: workflow_name)
             end
           end
         end

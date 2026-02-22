@@ -64,7 +64,7 @@ class Pipeline
           wf[:last_active_status] = wf[:status]
           wf[:error] = sanitize_error(e.message)
           wf[:status] = "error"
-          add_error("#{phase_label} failed for #{name}: #{e.message}")
+          add_error("#{phase_label} failed for #{name}: #{e.message}", controller: name)
         end
       end
     end
@@ -116,6 +116,12 @@ class Pipeline
         checks = run_all_ci_checks(controller_relative)
         raise "Pipeline cancelled" if cancelled?
         passed = checks.all? { |c| c[:passed] }
+
+        # Publish intermediate results so SSE picks them up immediately
+        @mutex.synchronize do
+          wf = @state[:workflows][name]
+          wf[:ci_results] = { controller: name, passed: false, checks: checks, fix_attempts: fix_attempts.dup }
+        end
 
         unless passed
           MAX_CI_FIX_ATTEMPTS.times do |i|
@@ -170,6 +176,13 @@ class Pipeline
             checks = run_all_ci_checks(controller_relative)
             raise "Pipeline cancelled" if cancelled?
             passed = checks.all? { |c| c[:passed] }
+
+            # Publish intermediate results so SSE picks them up immediately
+            @mutex.synchronize do
+              wf = @state[:workflows][name]
+              wf[:ci_results] = { controller: name, passed: false, checks: checks, fix_attempts: fix_attempts.dup }
+            end
+
             break if passed
           end
         end
@@ -196,7 +209,7 @@ class Pipeline
             wf[:status] = ci_passed_status
           else
             wf[:status] = ci_failed_status
-            add_error("#{phase_label}: checks still failing for #{name} after #{fix_attempts.length} fix attempt(s)")
+            add_error("#{phase_label}: checks still failing for #{name} after #{fix_attempts.length} fix attempt(s)", controller: name)
             return
           end
         end
@@ -206,7 +219,7 @@ class Pipeline
           wf[:last_active_status] = wf[:status]
           wf[:error] = sanitize_error(e.message)
           wf[:status] = "error"
-          add_error("#{phase_label} failed for #{name}: #{e.message}")
+          add_error("#{phase_label} failed for #{name}: #{e.message}", controller: name)
         end
         return
       end
@@ -264,6 +277,12 @@ class Pipeline
         raise "Pipeline cancelled" if cancelled?
         attempts << { attempt: 1, command: test_cmd.join(" "), passed: passed_run, output: output }
 
+        # Publish intermediate results so SSE picks them up immediately
+        @mutex.synchronize do
+          wf = @state[:workflows][name]
+          wf[:test_results] = { controller: name, passed: false, attempts: attempts.dup }
+        end
+
         if passed_run
           passed = true
         else
@@ -319,6 +338,12 @@ class Pipeline
               hardening_reverted: parsed["hardening_reverted"]
             }
 
+            # Publish intermediate results so SSE picks them up immediately
+            @mutex.synchronize do
+              wf = @state[:workflows][name]
+              wf[:test_results] = { controller: name, passed: false, attempts: attempts.dup }
+            end
+
             if passed_run
               passed = true
               break
@@ -344,7 +369,7 @@ class Pipeline
             wf[:status] = tested_status
           else
             wf[:status] = tests_failed_status
-            add_error("#{phase_label}: tests still failing for #{name} after #{attempts.length} attempt(s)")
+            add_error("#{phase_label}: tests still failing for #{name} after #{attempts.length} attempt(s)", controller: name)
             return
           end
         end
@@ -354,7 +379,7 @@ class Pipeline
           wf[:last_active_status] = wf[:status]
           wf[:error] = sanitize_error(e.message)
           wf[:status] = "error"
-          add_error("#{phase_label} failed for #{name}: #{e.message}")
+          add_error("#{phase_label} failed for #{name}: #{e.message}", controller: name)
         end
         return
       end
@@ -444,7 +469,7 @@ class Pipeline
           wf[:last_active_status] = wf[:status]
           wf[:error] = sanitize_error(e.message)
           wf[:status] = "error"
-          add_error("#{phase_label} failed for #{name}: #{e.message}")
+          add_error("#{phase_label} failed for #{name}: #{e.message}", controller: name)
         end
       end
     end

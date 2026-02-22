@@ -70,7 +70,7 @@ class Pipeline
           wf[:last_active_status] = wf[:status]
           wf[:error] = sanitize_error(e.message)
           wf[:status] = "error"
-          add_error("Enhance analysis failed for #{name}: #{e.message}")
+          add_error("Enhance analysis failed for #{name}: #{e.message}", controller: name)
         end
       end
     end
@@ -231,7 +231,7 @@ class Pipeline
               if topics && topics[idx] && topics[idx][:status] == "researching"
                 topics[idx][:status] = "pending"
               end
-              add_error("Research API failed for #{name} topic #{idx}: #{e.message}")
+              add_error("Research API failed for #{name} topic #{idx}: #{e.message}", controller: name)
             end
           end
           write_research_status(src, name)
@@ -264,7 +264,7 @@ class Pipeline
       slug = topic_slug(topic[:prompt])
       write_enhance_sidecar(source_path, File.join("research", "#{slug}.md"), result)
     rescue => e
-      @mutex.synchronize { add_error("Failed to write research MD for #{name}: #{e.message}") }
+      @mutex.synchronize { add_error("Failed to write research MD for #{name}: #{e.message}", controller: name) }
     end
 
     # Write current topic statuses to .enhance/<ctrl>/research_status.json
@@ -276,7 +276,7 @@ class Pipeline
       statuses = topics.map { |t| { prompt: t[:prompt], status: t[:status] } }
       write_enhance_sidecar(source_path, "research_status.json", JSON.pretty_generate(statuses))
     rescue => e
-      @mutex.synchronize { add_error("Failed to write research_status.json for #{name}: #{e.message}") }
+      @mutex.synchronize { add_error("Failed to write research_status.json for #{name}: #{e.message}", controller: name) }
     end
 
     public
@@ -642,7 +642,7 @@ class Pipeline
             wf[:last_active_status] = wf[:status]
             wf[:error]  = sanitize_error(e.message)
             wf[:status] = "error"
-            add_error("Batch re-planning failed for #{name}: #{e.message}")
+            add_error("Batch re-planning failed for #{name}: #{e.message}", controller: name)
           end
         end
         [ false, sanitize_error(e.message) ]
@@ -674,7 +674,7 @@ class Pipeline
               wf[:last_active_status] = wf[:status]
               wf[:error]  = sanitize_error(e.message)
               wf[:status] = "error"
-              add_error("Batch re-planning failed for #{name}: #{e.message}")
+              add_error("Batch re-planning failed for #{name}: #{e.message}", controller: name)
             end
           end
         end
@@ -898,7 +898,8 @@ class Pipeline
 
       write_enhance_sidecar(source_path, File.join("decisions", filename), JSON.pretty_generate(merged))
     rescue => e
-      @mutex.synchronize { add_error("Failed to write decisions/#{filename} for source: #{e.message}") }
+      ctrl = File.basename(source_path, ".rb")
+      @mutex.synchronize { add_error("Failed to write decisions/#{filename} for source: #{e.message}", controller: ctrl) }
     end
 
     public
