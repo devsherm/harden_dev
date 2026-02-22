@@ -50,7 +50,7 @@ class PipelineDiscoveryTest < PipelineTestCase
     pipeline = Pipeline.new(
       rails_root: @tmpdir,
       discovery_glob: "app/views/**/*.html.erb",
-      discovery_excludes: ["application.html.erb"]
+      discovery_excludes: [ "application.html.erb" ]
     )
 
     pipeline.discover_controllers
@@ -76,7 +76,7 @@ class PipelineDiscoveryTest < PipelineTestCase
 
     pipeline = Pipeline.new(
       rails_root: @tmpdir,
-      discovery_excludes: ["application_controller", "health_controller"]
+      discovery_excludes: [ "application_controller", "health_controller" ]
     )
 
     pipeline.discover_controllers
@@ -99,7 +99,7 @@ class PipelineDiscoveryTest < PipelineTestCase
     File.write(path, "class PostsController; end")
     enhance_dir = File.join(controllers_dir, ".enhance", ctrl_name)
     FileUtils.mkdir_p(enhance_dir)
-    [path, enhance_dir]
+    [ path, enhance_dir ]
   end
 
   def test_controller_without_enhance_sidecar_has_nil_resume_status
@@ -119,7 +119,7 @@ class PipelineDiscoveryTest < PipelineTestCase
   def test_controller_with_enhance_analysis_only_resumes_at_awaiting_research
     path, enhance_dir = setup_controller_with_enhance
 
-    analysis = { "summary" => "analysis", "research_topics" => ["topic1"] }
+    analysis = { "summary" => "analysis", "research_topics" => [ "topic1" ] }
     File.write(File.join(enhance_dir, "analysis.json"), JSON.generate(analysis))
 
     @pipeline.discover_controllers
@@ -135,7 +135,7 @@ class PipelineDiscoveryTest < PipelineTestCase
   def test_controller_with_pending_research_topics_resumes_at_awaiting_research
     path, enhance_dir = setup_controller_with_enhance
 
-    File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({ "research_topics" => ["t1"] }))
+    File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({ "research_topics" => [ "t1" ] }))
     research_status = [
       { "prompt" => "topic1", "status" => "completed" },
       { "prompt" => "topic2", "status" => "pending" }
@@ -152,7 +152,7 @@ class PipelineDiscoveryTest < PipelineTestCase
   def test_controller_with_all_research_complete_resumes_at_extracting
     path, enhance_dir = setup_controller_with_enhance
 
-    File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({ "research_topics" => ["t1"] }))
+    File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({ "research_topics" => [ "t1" ] }))
     research_status = [
       { "prompt" => "topic1", "status" => "completed" },
       { "prompt" => "topic2", "status" => "completed" }
@@ -201,7 +201,7 @@ class PipelineDiscoveryTest < PipelineTestCase
 
     File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({}))
     File.write(File.join(enhance_dir, "decisions.json"), JSON.generate({}))
-    batches = { "batches" => [{ "id" => "batch-1", "items" => [] }] }
+    batches = { "batches" => [ { "id" => "batch-1", "items" => [] } ] }
     File.write(File.join(enhance_dir, "batches.json"), JSON.generate(batches))
 
     @pipeline.discover_controllers
@@ -215,7 +215,7 @@ class PipelineDiscoveryTest < PipelineTestCase
     path, enhance_dir = setup_controller_with_enhance
 
     File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({}))
-    batches = { "batches" => [{ "id" => "batch-1", "items" => [] }] }
+    batches = { "batches" => [ { "id" => "batch-1", "items" => [] } ] }
     File.write(File.join(enhance_dir, "batches.json"), JSON.generate(batches))
     # No apply.json means batch not started — resumes at e_applying
     batch_dir = File.join(enhance_dir, "batches", "batch-1")
@@ -232,7 +232,7 @@ class PipelineDiscoveryTest < PipelineTestCase
     path, enhance_dir = setup_controller_with_enhance
 
     File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({}))
-    batches = { "batches" => [{ "id" => "batch-1", "items" => [] }] }
+    batches = { "batches" => [ { "id" => "batch-1", "items" => [] } ] }
     File.write(File.join(enhance_dir, "batches.json"), JSON.generate(batches))
     batch_dir = File.join(enhance_dir, "batches", "batch-1")
     FileUtils.mkdir_p(batch_dir)
@@ -250,7 +250,7 @@ class PipelineDiscoveryTest < PipelineTestCase
     path, enhance_dir = setup_controller_with_enhance
 
     File.write(File.join(enhance_dir, "analysis.json"), JSON.generate({}))
-    batches = { "batches" => [{ "id" => "batch-1", "items" => [] }] }
+    batches = { "batches" => [ { "id" => "batch-1", "items" => [] } ] }
     File.write(File.join(enhance_dir, "batches.json"), JSON.generate(batches))
     batch_dir = File.join(enhance_dir, "batches", "batch-1")
     FileUtils.mkdir_p(batch_dir)
@@ -298,8 +298,8 @@ class PipelineDiscoveryTest < PipelineTestCase
     decisions_dir = File.join(enhance_dir, "decisions")
     FileUtils.mkdir_p(decisions_dir)
 
-    deferred = [{ "id" => "item-1", "title" => "Deferred item", "decision" => "DEFER", "timestamp" => Time.now.iso8601 }]
-    rejected = [{ "id" => "item-2", "title" => "Rejected item", "decision" => "REJECT", "timestamp" => Time.now.iso8601 }]
+    deferred = [ { "id" => "item-1", "title" => "Deferred item", "decision" => "DEFER", "timestamp" => Time.now.iso8601 } ]
+    rejected = [ { "id" => "item-2", "title" => "Rejected item", "decision" => "REJECT", "timestamp" => Time.now.iso8601 } ]
     File.write(File.join(decisions_dir, "deferred.json"), JSON.generate(deferred))
     File.write(File.join(decisions_dir, "rejected.json"), JSON.generate(rejected))
 
@@ -323,7 +323,7 @@ class PipelineDiscoveryTest < PipelineTestCase
     # Write a .harden sidecar with analysis data
     harden_dir = File.join(controllers_dir, ".harden", "posts_controller")
     FileUtils.mkdir_p(harden_dir)
-    analysis = { "overall_risk" => "high", "findings" => [{ "id" => "f1", "severity" => "high" }] }
+    analysis = { "overall_risk" => "high", "findings" => [ { "id" => "f1", "severity" => "high" } ] }
     File.write(File.join(harden_dir, "analysis.json"), JSON.generate(analysis))
     File.write(File.join(harden_dir, "verification.json"), JSON.generate({ "passed" => true }))
 

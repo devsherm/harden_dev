@@ -29,13 +29,13 @@ class PipelineTestingTest < OrchestrationTestCase
 
     # Chained to CI checks
     assert ci_recorder.called?
-    assert_equal [@ctrl_name], ci_recorder.args
+    assert_equal [ @ctrl_name ], ci_recorder.args
   end
 
   def test_fail_then_fix_succeeds
     seed_workflow(@ctrl_name, status: "h_hardened", analysis: analysis_fixture,
                   decision: decision_fixture)
-    stub_spawn_sequence([["FAIL output", false], ["0 failures", true]])
+    stub_spawn_sequence([ [ "FAIL output", false ], [ "0 failures", true ] ])
     stub_claude_call(fix_tests_fixture)
     stub_copy_from_staging(@test_path, "# updated test")
     ci_recorder = capture_chained_call(:run_ci_checks)
@@ -95,7 +95,7 @@ class PipelineTestingTest < OrchestrationTestCase
     @pipeline.run_testing(@ctrl_name)
 
     assert_equal 1, @spawn_calls.length
-    assert_equal ["bin/rails", "test"], @spawn_calls.first[:cmd]
+    assert_equal [ "bin/rails", "test" ], @spawn_calls.first[:cmd]
   end
 
   def test_with_test_file_runs_specific
@@ -108,7 +108,7 @@ class PipelineTestingTest < OrchestrationTestCase
     assert_equal 1, @spawn_calls.length
     expected_test_path = File.join(@tmpdir, "test", "controllers", "blog",
                                    "#{@ctrl_name}_test.rb")
-    assert_equal ["bin/rails", "test", expected_test_path], @spawn_calls.first[:cmd]
+    assert_equal [ "bin/rails", "test", expected_test_path ], @spawn_calls.first[:cmd]
   end
 
   def test_spawn_error_sets_error_status
@@ -125,5 +125,4 @@ class PipelineTestingTest < OrchestrationTestCase
     assert_includes wf[:error], "Spawn exploded"
     refute ci_recorder.called?
   end
-
 end

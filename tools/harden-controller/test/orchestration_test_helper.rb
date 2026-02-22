@@ -256,7 +256,7 @@ class OrchestrationTestCase < PipelineTestCase
     calls = @spawn_calls
     @pipeline.define_singleton_method(:spawn_with_timeout) do |*cmd, timeout:, chdir: nil|
       calls << { cmd: cmd, timeout: timeout, chdir: chdir }
-      [output, success]
+      [ output, success ]
     end
   end
 
@@ -311,7 +311,7 @@ class OrchestrationTestCase < PipelineTestCase
     end
   end
 
-  def failing_ci_results(fail_names = ["rubocop"])
+  def failing_ci_results(fail_names = [ "rubocop" ])
     Pipeline::CI_CHECKS.map do |c|
       passed = !fail_names.include?(c[:name])
       { name: c[:name], command: "cmd", passed: passed,

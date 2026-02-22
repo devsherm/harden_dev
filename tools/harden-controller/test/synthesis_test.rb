@@ -32,7 +32,7 @@ class SynthesisTest < OrchestrationTestCase
         "title" => "Add eager loading to index action",
         "description" => "Use includes(:comments) to prevent N+1 queries",
         "source" => "Research on N+1 prevention",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       },
       {
         "id" => "item_002",
@@ -49,7 +49,7 @@ class SynthesisTest < OrchestrationTestCase
         "title" => "Already implemented caching",
         "description" => "Add fragment caching — already done",
         "source" => "Analysis",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       }
     ]
   }.freeze
@@ -63,7 +63,7 @@ class SynthesisTest < OrchestrationTestCase
         "impact" => "high",
         "effort" => "low",
         "rationale" => "High impact because it eliminates N+1, low effort as it's a one-liner",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       },
       {
         "id" => "item_002",

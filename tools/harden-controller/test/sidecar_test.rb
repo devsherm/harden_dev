@@ -118,7 +118,7 @@ class SidecarTest < PipelineTestCase
   def test_safe_write_with_custom_allowed_paths_permits_views
     views_dir = File.join(@tmpdir, "app", "views", "blog")
     FileUtils.mkdir_p(views_dir)
-    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: ["app/controllers", "app/views"])
+    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: [ "app/controllers", "app/views" ])
 
     path = File.join(views_dir, "index.html.erb")
     pipeline.send(:safe_write, path, "<h1>Posts</h1>")
@@ -131,7 +131,7 @@ class SidecarTest < PipelineTestCase
   def test_safe_write_with_custom_allowed_paths_still_blocks_escape
     views_dir = File.join(@tmpdir, "app", "views")
     FileUtils.mkdir_p(views_dir)
-    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: ["app/views"])
+    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: [ "app/views" ])
 
     err = assert_raises(RuntimeError) { pipeline.send(:safe_write, File.join(@controllers_dir, "evil.rb"), "evil") }
     assert_match(/escapes allowed directories/i, err.message)
@@ -142,7 +142,7 @@ class SidecarTest < PipelineTestCase
   def test_write_sidecar_with_custom_allowed_paths_permits_views
     views_dir = File.join(@tmpdir, "app", "views", "blog", "posts")
     FileUtils.mkdir_p(views_dir)
-    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: ["app/views"])
+    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: [ "app/views" ])
 
     target = File.join(views_dir, "index.html.erb")
     File.write(target, "<h1>Posts</h1>")
@@ -252,7 +252,7 @@ class SidecarTest < PipelineTestCase
     File.write(test_path, "# original test")
 
     # Use a pipeline that allows both app/controllers and test/ writes
-    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: ["app/controllers", "test/"])
+    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: [ "app/controllers", "test/" ])
 
     staging_dir = Dir.mktmpdir("staging-")
     begin
@@ -307,7 +307,7 @@ class SidecarTest < PipelineTestCase
     FileUtils.mkdir_p(enhance_dir)
     @lock_manager = LockManager.new
     @pipeline.instance_variable_set(:@lock_manager, @lock_manager)
-    @pipeline.instance_variable_set(:@enhance_allowed_write_paths, ["app/controllers"])
+    @pipeline.instance_variable_set(:@enhance_allowed_write_paths, [ "app/controllers" ])
     enhance_dir
   end
 
@@ -326,7 +326,7 @@ class SidecarTest < PipelineTestCase
     path = File.join(@controllers_dir, "posts_controller.rb")
     File.write(path, "# original")
 
-    grant = @lock_manager.try_acquire(holder: "test", write_paths: [path])
+    grant = @lock_manager.try_acquire(holder: "test", write_paths: [ path ])
     refute_nil grant
 
     @pipeline.send(:safe_write, path, "# enhanced", grant_id: grant.id)
@@ -355,7 +355,7 @@ class SidecarTest < PipelineTestCase
     File.write(path, "# original")
 
     # Create a grant then mark it as released (simulating expiry)
-    grant = @lock_manager.try_acquire(holder: "test", write_paths: [path])
+    grant = @lock_manager.try_acquire(holder: "test", write_paths: [ path ])
     refute_nil grant
     # Expire by setting expires_at to the past
     grant.expires_at = Time.now - 1
@@ -373,7 +373,7 @@ class SidecarTest < PipelineTestCase
     path = File.join(@controllers_dir, "posts_controller.rb")
     File.write(path, "# original")
 
-    grant = @lock_manager.try_acquire(holder: "test", write_paths: [path])
+    grant = @lock_manager.try_acquire(holder: "test", write_paths: [ path ])
     refute_nil grant
     @lock_manager.release(grant.id)
 
@@ -393,7 +393,7 @@ class SidecarTest < PipelineTestCase
     File.write(other_path, "# original other")
 
     # Grant covers other_path but not path
-    grant = @lock_manager.try_acquire(holder: "test", write_paths: [other_path])
+    grant = @lock_manager.try_acquire(holder: "test", write_paths: [ other_path ])
     refute_nil grant
 
     err = assert_raises(LockViolationError) do
@@ -413,7 +413,7 @@ class SidecarTest < PipelineTestCase
     File.write(path, "original: content")
 
     # Create a grant covering this path (lock_manager itself won't reject it)
-    grant = @lock_manager.try_acquire(holder: "test", write_paths: [path])
+    grant = @lock_manager.try_acquire(holder: "test", write_paths: [ path ])
     refute_nil grant
 
     err = assert_raises(LockViolationError) do

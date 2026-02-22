@@ -46,7 +46,7 @@ class Pipeline
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       threads.each do |t|
         remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        t.join([remaining, 0].max)
+        t.join([ remaining, 0 ].max)
       end
       threads.each { |t| t.kill if t.alive? }
     end
@@ -55,7 +55,7 @@ class Pipeline
 
     def spawn_with_timeout(*cmd, timeout:, chdir: nil)
       rd, wr = IO.pipe
-      opts = { [:out, :err] => wr }
+      opts = { [ :out, :err ] => wr }
       opts[:chdir] = chdir if chdir
       pid = Process.spawn(*cmd, **opts, pgroup: true)
       wr.close
@@ -71,7 +71,7 @@ class Pipeline
           reaped = true
           _, status = result
           reader.join(5)
-          return [output, status.success?]
+          return [ output, status.success? ]
         end
         if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline || cancelled?
           Process.kill("-TERM", pid) rescue Errno::ESRCH

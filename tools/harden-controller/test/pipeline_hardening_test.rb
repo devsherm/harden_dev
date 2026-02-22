@@ -36,7 +36,7 @@ class PipelineHardeningTest < OrchestrationTestCase
 
     # Chained to testing
     assert testing_recorder.called?
-    assert_equal [@ctrl_name], testing_recorder.args
+    assert_equal [ @ctrl_name ], testing_recorder.args
   end
 
   def test_skip_decision

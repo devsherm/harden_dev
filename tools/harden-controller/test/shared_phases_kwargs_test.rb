@@ -65,7 +65,7 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
                   status: "h_hardened",
                   e_analysis: e_analysis)
     # Fail first run so it enters the fix loop where analysis is read
-    stub_spawn_sequence([["FAIL", false], ["OK", true]])
+    stub_spawn_sequence([ [ "FAIL", false ], [ "OK", true ] ])
     stub_claude_call(fix_tests_fixture)
     stub_copy_from_staging(@ctrl_path)
 
@@ -87,7 +87,7 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
     seed_workflow(@ctrl_name,
                   status: "h_tested",
                   e_analysis: e_analysis)
-    stub_ci_checks_sequence([failing_ci_results, passing_ci_results])
+    stub_ci_checks_sequence([ failing_ci_results, passing_ci_results ])
     stub_claude_call(fix_ci_fixture)
     stub_copy_from_staging(@ctrl_path)
 
@@ -211,7 +211,7 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
                   status: "h_hardened",
                   analysis: analysis_fixture)
     # Fail first so it enters fix loop and creates staging dir
-    stub_spawn_sequence([["FAIL", false], ["OK", true]])
+    stub_spawn_sequence([ [ "FAIL", false ], [ "OK", true ] ])
     stub_claude_call(fix_tests_fixture)
     stub_copy_from_staging(@ctrl_path)
 
@@ -235,7 +235,7 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
     seed_workflow(@ctrl_name,
                   status: "h_tested",
                   analysis: analysis_fixture)
-    stub_ci_checks_sequence([failing_ci_results, passing_ci_results])
+    stub_ci_checks_sequence([ failing_ci_results, passing_ci_results ])
     stub_claude_call(fix_ci_fixture)
     stub_copy_from_staging(@ctrl_path)
 
@@ -261,7 +261,7 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
     seed_workflow(@ctrl_name,
                   status: "h_hardened",
                   analysis: analysis_fixture)
-    stub_spawn_sequence([["FAIL", false], ["OK", true]])
+    stub_spawn_sequence([ [ "FAIL", false ], [ "OK", true ] ])
     stub_claude_call(fix_tests_fixture)
     stub_copy_from_staging(@ctrl_path)
 

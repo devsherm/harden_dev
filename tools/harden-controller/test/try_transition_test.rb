@@ -124,7 +124,7 @@ class TryTransitionTest < PipelineTestCase
   def test_array_guard_succeeds_when_status_matches_one_of_array
     seed_workflow("posts_controller", status: "h_tested")
 
-    ok, err = @pipeline.try_transition("posts_controller", guard: ["h_tested", "h_fixing_tests"], to: "h_ci_checking")
+    ok, err = @pipeline.try_transition("posts_controller", guard: [ "h_tested", "h_fixing_tests" ], to: "h_ci_checking")
 
     assert ok, "Expected success but got error: #{err}"
     assert_nil err
@@ -136,7 +136,7 @@ class TryTransitionTest < PipelineTestCase
   def test_array_guard_succeeds_when_status_matches_second_entry
     seed_workflow("posts_controller", status: "h_fixing_tests")
 
-    ok, err = @pipeline.try_transition("posts_controller", guard: ["h_tested", "h_fixing_tests"], to: "h_ci_checking")
+    ok, err = @pipeline.try_transition("posts_controller", guard: [ "h_tested", "h_fixing_tests" ], to: "h_ci_checking")
 
     assert ok, "Expected success but got error: #{err}"
     assert_nil err
@@ -147,7 +147,7 @@ class TryTransitionTest < PipelineTestCase
   def test_array_guard_fails_when_status_matches_none
     seed_workflow("posts_controller", status: "h_analyzing")
 
-    ok, err = @pipeline.try_transition("posts_controller", guard: ["h_tested", "h_fixing_tests"], to: "h_ci_checking")
+    ok, err = @pipeline.try_transition("posts_controller", guard: [ "h_tested", "h_fixing_tests" ], to: "h_ci_checking")
 
     refute ok
     assert_match(/expected one of h_tested, h_fixing_tests/, err)
@@ -155,7 +155,7 @@ class TryTransitionTest < PipelineTestCase
 
   def test_array_guard_fails_when_no_workflow_exists
     # No workflow seeded for posts_controller
-    ok, err = @pipeline.try_transition("posts_controller", guard: ["h_tested", "h_fixing_tests"], to: "h_ci_checking")
+    ok, err = @pipeline.try_transition("posts_controller", guard: [ "h_tested", "h_fixing_tests" ], to: "h_ci_checking")
 
     refute ok
     assert_match(/No workflow/, err)
@@ -170,7 +170,7 @@ class TryTransitionTest < PipelineTestCase
     threads = 10.times.map do
       Thread.new do
         ok, err = @pipeline.try_transition("posts_controller", guard: :not_active, to: "h_analyzing")
-        mutex.synchronize { results << [ok, err] }
+        mutex.synchronize { results << [ ok, err ] }
       end
     end
     threads.each(&:join)

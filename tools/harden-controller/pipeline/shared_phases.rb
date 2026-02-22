@@ -251,9 +251,9 @@ class Pipeline
 
       test_file = derive_test_path(source_path)
       test_cmd = if test_file && File.exist?(test_file)
-        ["bin/rails", "test", test_file]
+        [ "bin/rails", "test", test_file ]
       else
-        ["bin/rails", "test"]
+        [ "bin/rails", "test" ]
       end
 
       attempts = []

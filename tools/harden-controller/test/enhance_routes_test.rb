@@ -264,7 +264,7 @@ class EnhanceRoutesTest < Minitest::Test
   def test_research_paste_calls_submit_research
     seed_workflow(@ctrl_name,
       status: "e_awaiting_research",
-      research_topics: [{ prompt: "topic 1", status: "pending", result: nil }])
+      research_topics: [ { prompt: "topic 1", status: "pending", result: nil } ])
     called_with = nil
     $pipeline.define_singleton_method(:submit_research) do |name, idx, result|
       called_with = { name: name, idx: idx, result: result }
@@ -287,7 +287,7 @@ class EnhanceRoutesTest < Minitest::Test
   def test_research_reject_calls_reject_research_topic
     seed_workflow(@ctrl_name,
       status: "e_awaiting_research",
-      research_topics: [{ prompt: "topic 1", status: "pending", result: nil }])
+      research_topics: [ { prompt: "topic 1", status: "pending", result: nil } ])
     called_with = nil
     $pipeline.define_singleton_method(:reject_research_topic) do |name, idx|
       called_with = { name: name, idx: idx }
@@ -368,7 +368,7 @@ class EnhanceRoutesTest < Minitest::Test
   def test_decisions_submits_and_starts_batch_planning
     seed_workflow(@ctrl_name,
       status: "e_awaiting_decisions",
-      e_audit: { "annotated_items" => [{ "id" => "item_001", "title" => "Test item" }] })
+      e_audit: { "annotated_items" => [ { "id" => "item_001", "title" => "Test item" } ] })
     batch_planning_called = false
     $pipeline.define_singleton_method(:run_batch_planning) { |name, **kwargs| batch_planning_called = true }
 

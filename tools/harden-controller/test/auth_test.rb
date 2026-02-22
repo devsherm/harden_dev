@@ -329,7 +329,6 @@ class SseConnectionCapTest < AuthTestCase
     body = JSON.parse(last_response.body)
     assert_equal "Too many SSE connections", body["error"]
   end
-
 end
 
 # ── Session Fixation Tests ─────────────────────────────────

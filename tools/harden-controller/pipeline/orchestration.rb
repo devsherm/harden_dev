@@ -453,6 +453,5 @@ class Pipeline
 
       { query_id: query_id }
     end
-
   end
 end

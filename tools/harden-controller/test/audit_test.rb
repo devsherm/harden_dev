@@ -30,7 +30,7 @@ class AuditTest < OrchestrationTestCase
         "impact" => "high",
         "effort" => "low",
         "rationale" => "High impact, low effort",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       },
       {
         "id" => "item_002",
@@ -51,7 +51,7 @@ class AuditTest < OrchestrationTestCase
         "impact" => "low",
         "effort" => "high",
         "rationale" => "Low priority",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       }
     ],
     "excluded_items" => []
@@ -88,7 +88,7 @@ class AuditTest < OrchestrationTestCase
         "impact" => "high",
         "effort" => "low",
         "rationale" => "High impact, low effort",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"],
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ],
         "prior_decision" => nil,
         "prior_notes" => nil,
         "suggested_default" => "TODO"
@@ -115,7 +115,7 @@ class AuditTest < OrchestrationTestCase
         "impact" => "low",
         "effort" => "high",
         "rationale" => "Low priority",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"],
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ],
         "prior_decision" => "deferred",
         "prior_notes" => "Will revisit next quarter",
         "suggested_default" => "DEFER"
@@ -373,7 +373,7 @@ class ExtractionChainTest < OrchestrationTestCase
     "intent" => "Manages CRUD operations for blog posts",
     "architecture_notes" => "Standard scaffold controller",
     "improvement_areas" => [],
-    "research_topics" => ["Rails N+1 prevention"]
+    "research_topics" => [ "Rails N+1 prevention" ]
   }.freeze
 
   EXTRACT_RESPONSE = {
@@ -383,7 +383,7 @@ class ExtractionChainTest < OrchestrationTestCase
         "title" => "Add eager loading",
         "description" => "Use includes()",
         "source" => "Research",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       }
     ]
   }.freeze
@@ -397,7 +397,7 @@ class ExtractionChainTest < OrchestrationTestCase
         "impact" => "high",
         "effort" => "low",
         "rationale" => "High impact, low effort",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       }
     ],
     "excluded_items" => []
@@ -412,7 +412,7 @@ class ExtractionChainTest < OrchestrationTestCase
         "impact" => "high",
         "effort" => "low",
         "rationale" => "High impact, low effort",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"],
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ],
         "prior_decision" => nil,
         "prior_notes" => nil,
         "suggested_default" => "TODO"
@@ -461,7 +461,7 @@ class ExtractionChainTest < OrchestrationTestCase
   end
 
   def test_chain_ends_in_awaiting_decisions
-    stub_claude_call_sequence([EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE])
+    stub_claude_call_sequence([ EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE ])
 
     @pipeline.send(:run_extraction_chain, @ctrl_name)
 
@@ -471,7 +471,7 @@ class ExtractionChainTest < OrchestrationTestCase
   end
 
   def test_chain_stores_possible_items_in_workflow
-    stub_claude_call_sequence([EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE])
+    stub_claude_call_sequence([ EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE ])
 
     @pipeline.send(:run_extraction_chain, @ctrl_name)
 
@@ -481,7 +481,7 @@ class ExtractionChainTest < OrchestrationTestCase
   end
 
   def test_chain_stores_ready_items_in_workflow
-    stub_claude_call_sequence([EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE])
+    stub_claude_call_sequence([ EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE ])
 
     @pipeline.send(:run_extraction_chain, @ctrl_name)
 
@@ -491,7 +491,7 @@ class ExtractionChainTest < OrchestrationTestCase
   end
 
   def test_chain_stores_audit_in_workflow
-    stub_claude_call_sequence([EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE])
+    stub_claude_call_sequence([ EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE ])
 
     @pipeline.send(:run_extraction_chain, @ctrl_name)
 
@@ -501,7 +501,7 @@ class ExtractionChainTest < OrchestrationTestCase
   end
 
   def test_chain_writes_all_three_sidecars
-    stub_claude_call_sequence([EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE])
+    stub_claude_call_sequence([ EXTRACT_RESPONSE, SYNTHESIZE_RESPONSE, AUDIT_RESPONSE ])
 
     @pipeline.send(:run_extraction_chain, @ctrl_name)
 

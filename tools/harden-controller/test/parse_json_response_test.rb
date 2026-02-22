@@ -60,7 +60,7 @@ class ParseJsonResponseTest < PipelineTestCase
     result = parse(raw)
     assert_equal "posts_controller", result["controller"]
     assert_equal 42, result.dig("nested", "deep", "value")
-    assert_equal [{"a" => 1}], result["list"]
+    assert_equal [ { "a" => 1 } ], result["list"]
   end
 
   def test_multiple_json_objects_in_prose_raises

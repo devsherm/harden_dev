@@ -38,7 +38,7 @@ class ExtractionTest < OrchestrationTestCase
         "title" => "Add eager loading to index action",
         "description" => "Use includes(:comments) to prevent N+1 queries",
         "source" => "Research on N+1 prevention",
-        "files_likely_affected" => ["app/controllers/blog/posts_controller.rb"]
+        "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       },
       {
         "id" => "item_002",

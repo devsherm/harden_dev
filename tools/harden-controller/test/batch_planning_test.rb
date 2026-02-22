@@ -67,15 +67,15 @@ class BatchPlanningTest < OrchestrationTestCase
       {
         "id" => "batch_001",
         "title" => "Add eager loading",
-        "items" => ["item_001"],
-        "write_targets" => ["app/controllers/blog/posts_controller.rb"],
+        "items" => [ "item_001" ],
+        "write_targets" => [ "app/controllers/blog/posts_controller.rb" ],
         "estimated_effort" => "low",
         "rationale" => "Low effort, high impact — do this first"
       },
       {
         "id" => "batch_002",
         "title" => "Extract query scope",
-        "items" => ["item_002"],
+        "items" => [ "item_002" ],
         "write_targets" => [
           "app/controllers/blog/posts_controller.rb",
           "app/models/blog/post.rb"
@@ -205,7 +205,7 @@ class BatchPlanningTest < OrchestrationTestCase
 
     sidecar = read_enhance_sidecar("batches.json")
     batch_001 = sidecar["batches"].find { |b| b["id"] == "batch_001" }
-    assert_equal ["app/controllers/blog/posts_controller.rb"],
+    assert_equal [ "app/controllers/blog/posts_controller.rb" ],
                  batch_001["write_targets"]
 
     batch_002 = sidecar["batches"].find { |b| b["id"] == "batch_002" }
@@ -364,8 +364,8 @@ class BatchReplanningTest < OrchestrationTestCase
       {
         "id" => "batch_001",
         "title" => "Add eager loading",
-        "items" => ["item_001"],
-        "write_targets" => ["app/controllers/blog/posts_controller.rb"],
+        "items" => [ "item_001" ],
+        "write_targets" => [ "app/controllers/blog/posts_controller.rb" ],
         "estimated_effort" => "low",
         "rationale" => "Initial plan"
       }
@@ -377,8 +377,8 @@ class BatchReplanningTest < OrchestrationTestCase
       {
         "id" => "batch_a",
         "title" => "Add eager loading (revised)",
-        "items" => ["item_001"],
-        "write_targets" => ["app/controllers/blog/posts_controller.rb"],
+        "items" => [ "item_001" ],
+        "write_targets" => [ "app/controllers/blog/posts_controller.rb" ],
         "estimated_effort" => "low",
         "rationale" => "Revised plan per operator notes"
       }

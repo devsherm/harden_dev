@@ -78,7 +78,7 @@ class PipelineResetTest < PipelineTestCase
     # Create a fake grant by directly inserting into the lock manager's grants hash
     grant = LockGrant.new(
       holder: "test_holder",
-      write_paths: ["/fake/path.rb"]
+      write_paths: [ "/fake/path.rb" ]
     )
     lock_manager.instance_variable_get(:@grants)[grant.id] = grant
 
@@ -123,7 +123,7 @@ class PipelineResetTest < PipelineTestCase
     pipeline = Pipeline.new(rails_root: @tmpdir)
 
     assert_equal ".enhance", pipeline.instance_variable_get(:@enhance_sidecar_dir)
-    assert_equal ["app/controllers", "app/views", "app/models", "app/services", "test/"],
+    assert_equal [ "app/controllers", "app/views", "app/models", "app/services", "test/" ],
                  pipeline.instance_variable_get(:@enhance_allowed_write_paths)
     # api_key defaults to ENV["ANTHROPIC_API_KEY"] (may be nil in test env)
     expected_key = ENV["ANTHROPIC_API_KEY"]

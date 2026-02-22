@@ -39,7 +39,7 @@ class MockLockManager
 end
 
 # Builds a WorkItem with sensible defaults for tests.
-def make_item(phase: :e_analyzing, write_paths: [], callback: -> (_grant_id) {}, **kwargs)
+def make_item(phase: :e_analyzing, write_paths: [], callback: ->(_grant_id) { }, **kwargs)
   WorkItem.new(
     workflow: "test_workflow",
     phase: phase,
@@ -267,20 +267,20 @@ class SchedulerTest < Minitest::Test
     @slot_available = false
 
     # Create a high priority item queued now
-    applying = make_item(phase: :e_applying, callback: ->(_) {})
+    applying = make_item(phase: :e_applying, callback: ->(_) { })
 
     # Create a low priority item that is very old (simulate starvation)
     old_analyzing = make_item(
       phase: :e_analyzing,
       queued_at: Time.now - 700,  # 700 seconds ago, > 600 starvation threshold
-      callback: ->(_) {}
+      callback: ->(_) { }
     )
 
     @scheduler.enqueue(applying)
     @scheduler.enqueue(old_analyzing)
 
     # Check effective priority: old item should have priority -1 (beats e_applying's 0)
-    effective_priorities = [applying, old_analyzing].map do |item|
+    effective_priorities = [ applying, old_analyzing ].map do |item|
       @scheduler.send(:effective_priority, item)
     end
 
@@ -302,7 +302,7 @@ class SchedulerTest < Minitest::Test
   def test_dispatch_acquires_lock_for_items_with_write_paths
     dispatched_grant_id = nil
     item = make_item(
-      write_paths: ["/fake/path/controller.rb"],
+      write_paths: [ "/fake/path/controller.rb" ],
       callback: ->(grant_id) { dispatched_grant_id = grant_id }
     )
 
@@ -324,7 +324,7 @@ class SchedulerTest < Minitest::Test
 
     dispatched = false
     item = make_item(
-      write_paths: ["/fake/path/controller.rb"],
+      write_paths: [ "/fake/path/controller.rb" ],
       callback: ->(_) { dispatched = true }
     )
 
@@ -350,7 +350,7 @@ class SchedulerTest < Minitest::Test
     )
 
     item = make_item(
-      write_paths: ["/fake/path/controller.rb"],
+      write_paths: [ "/fake/path/controller.rb" ],
       callback: ->(grant_id) { grant_id_assigned = grant_id }
     )
 

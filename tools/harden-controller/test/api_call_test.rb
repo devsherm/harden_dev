@@ -31,18 +31,18 @@ class ApiCallTest < PipelineTestCase
   # ── Successful API call ────────────────────────────────────
 
   def test_api_call_posts_to_messages_endpoint
-    with_stub_http(success_response([text_block("Hello, world!")])) do
+    with_stub_http(success_response([ text_block("Hello, world!") ])) do
       result = @pipeline.send(:api_call, "Hello?")
       assert_equal "Hello, world!", result
     end
 
     assert_equal "claude-sonnet-4-6", @captured_request[:body]["model"]
     assert_equal 4096, @captured_request[:body]["max_tokens"]
-    assert_equal [{ "role" => "user", "content" => "Hello?" }], @captured_request[:body]["messages"]
+    assert_equal [ { "role" => "user", "content" => "Hello?" } ], @captured_request[:body]["messages"]
   end
 
   def test_api_call_includes_web_search_tool
-    with_stub_http(success_response([text_block("Result")])) do
+    with_stub_http(success_response([ text_block("Result") ])) do
       @pipeline.send(:api_call, "Search for something")
     end
 
@@ -55,7 +55,7 @@ class ApiCallTest < PipelineTestCase
   end
 
   def test_api_call_sends_api_key_header
-    with_stub_http(success_response([text_block("OK")])) do
+    with_stub_http(success_response([ text_block("OK") ])) do
       @pipeline.send(:api_call, "Test")
     end
 
@@ -63,7 +63,7 @@ class ApiCallTest < PipelineTestCase
   end
 
   def test_api_call_sends_anthropic_version_header
-    with_stub_http(success_response([text_block("OK")])) do
+    with_stub_http(success_response([ text_block("OK") ])) do
       @pipeline.send(:api_call, "Test")
     end
 
@@ -71,7 +71,7 @@ class ApiCallTest < PipelineTestCase
   end
 
   def test_api_call_uses_default_model
-    with_stub_http(success_response([text_block("OK")])) do
+    with_stub_http(success_response([ text_block("OK") ])) do
       @pipeline.send(:api_call, "Test")
     end
 
@@ -79,7 +79,7 @@ class ApiCallTest < PipelineTestCase
   end
 
   def test_api_call_accepts_custom_model
-    with_stub_http(success_response([text_block("OK")])) do
+    with_stub_http(success_response([ text_block("OK") ])) do
       @pipeline.send(:api_call, "Test", model: "claude-opus-4-6")
     end
 
@@ -233,7 +233,7 @@ class ApiCallTest < PipelineTestCase
   end
 
   def test_api_slot_released_on_success
-    with_stub_http(success_response([text_block("OK")])) do
+    with_stub_http(success_response([ text_block("OK") ])) do
       @pipeline.send(:api_call, "Test")
     end
 

@@ -71,7 +71,7 @@ class BatchExecutionTest < OrchestrationTestCase
       {
         "id" => "batch_001",
         "title" => "Add eager loading",
-        "items" => ["item_001"],
+        "items" => [ "item_001" ],
         "write_targets" => [
           "app/controllers/blog/posts_controller.rb",
           "test/controllers/blog/posts_controller_test.rb"
@@ -87,7 +87,7 @@ class BatchExecutionTest < OrchestrationTestCase
       {
         "id" => "batch_001",
         "title" => "Add eager loading",
-        "items" => ["item_001"],
+        "items" => [ "item_001" ],
         "write_targets" => [
           "app/controllers/blog/posts_controller.rb",
           "test/controllers/blog/posts_controller_test.rb"
@@ -98,7 +98,7 @@ class BatchExecutionTest < OrchestrationTestCase
       {
         "id" => "batch_002",
         "title" => "Extract query scope",
-        "items" => ["item_002"],
+        "items" => [ "item_002" ],
         "write_targets" => [
           "app/controllers/blog/posts_controller.rb",
           "app/models/blog/post.rb",
@@ -309,7 +309,7 @@ class BatchExecutionTest < OrchestrationTestCase
 
     @pipeline.run_batch_execution(@ctrl_name)
 
-    assert_equal ["batch_001", "batch_002"], apply_batch_ids,
+    assert_equal [ "batch_001", "batch_002" ], apply_batch_ids,
                  "current_batch_id must be updated to each batch before apply is called"
   end
 

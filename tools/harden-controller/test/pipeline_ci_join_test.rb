@@ -14,7 +14,7 @@ class PipelineCiJoinTest < PipelineTestCase
 
   def stub_spawn_success
     @pipeline.define_singleton_method(:spawn_with_timeout) do |*cmd, timeout:, chdir: nil|
-      ["OK", true]
+      [ "OK", true ]
     end
   end
 
@@ -24,9 +24,9 @@ class PipelineCiJoinTest < PipelineTestCase
     @pipeline.define_singleton_method(:spawn_with_timeout) do |*cmd, timeout:, chdir: nil|
       idx = mutex.synchronize { call_count += 1; call_count }
       if idx == fail_index
-        ["FAIL", false]
+        [ "FAIL", false ]
       else
-        ["OK", true]
+        [ "OK", true ]
       end
     end
   end
@@ -40,7 +40,7 @@ class PipelineCiJoinTest < PipelineTestCase
         raise "Boom from thread #{idx}"
       else
         sleep 0.1
-        ["OK", true]
+        [ "OK", true ]
       end
     end
   end

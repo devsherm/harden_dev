@@ -34,12 +34,12 @@ class PipelineCiChecksTest < OrchestrationTestCase
     assert sidecar["passed"]
 
     assert verification_recorder.called?
-    assert_equal [@ctrl_name], verification_recorder.args
+    assert_equal [ @ctrl_name ], verification_recorder.args
   end
 
   def test_fail_then_fix_succeeds
     seed_workflow(@ctrl_name, status: "h_tested", analysis: analysis_fixture)
-    stub_ci_checks_sequence([failing_ci_results, passing_ci_results])
+    stub_ci_checks_sequence([ failing_ci_results, passing_ci_results ])
     stub_claude_call(fix_ci_fixture)
     stub_copy_from_staging(@ctrl_path)
     verification_recorder = capture_chained_call(:run_verification)
@@ -56,7 +56,7 @@ class PipelineCiChecksTest < OrchestrationTestCase
   def test_all_fix_attempts_fail
     seed_workflow(@ctrl_name, status: "h_tested", analysis: analysis_fixture)
     # 1 initial + MAX_CI_FIX_ATTEMPTS(2) retries = 3 CI check calls, all fail
-    stub_ci_checks_sequence([failing_ci_results, failing_ci_results, failing_ci_results])
+    stub_ci_checks_sequence([ failing_ci_results, failing_ci_results, failing_ci_results ])
     stub_claude_call(fix_ci_fixture)
     stub_copy_from_staging(@ctrl_path)
     verification_recorder = capture_chained_call(:run_verification)
@@ -101,7 +101,7 @@ class PipelineCiChecksTest < OrchestrationTestCase
   def test_fix_rewrites_controller
     fixed_source = "class Fixed; end"
     seed_workflow(@ctrl_name, status: "h_tested", analysis: analysis_fixture)
-    stub_ci_checks_sequence([failing_ci_results, passing_ci_results])
+    stub_ci_checks_sequence([ failing_ci_results, passing_ci_results ])
     stub_claude_call(fix_ci_fixture)
     stub_copy_from_staging(@ctrl_path, fixed_source)
     capture_chained_call(:run_verification)
@@ -110,5 +110,4 @@ class PipelineCiChecksTest < OrchestrationTestCase
 
     assert_equal fixed_source, File.read(@ctrl_path)
   end
-
 end

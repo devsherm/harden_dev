@@ -26,7 +26,7 @@ class Pipeline
   MAX_CI_FIX_ATTEMPTS = 2
 
   CI_CHECKS = [
-    { name: "rubocop", cmd: ->(path) { ["bin/rubocop", path] } },
+    { name: "rubocop", cmd: ->(path) { [ "bin/rubocop", path ] } },
     { name: "brakeman", cmd: ->(_) { %w[bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error] } },
     { name: "bundler-audit", cmd: ->(_) { %w[bin/bundler-audit] } },
     { name: "importmap-audit", cmd: ->(_) { %w[bin/importmap audit] } }
@@ -84,34 +84,34 @@ class Pipeline
       case guard
       when :not_active
         if status && ACTIVE_STATUSES.include?(status)
-          return [false, "#{name} is already #{status}"]
+          return [ false, "#{name} is already #{status}" ]
         end
         entry = @state[:controllers].find { |c| c[:name] == name }
-        return [false, "Controller not found: #{name}"] unless entry
+        return [ false, "Controller not found: #{name}" ] unless entry
         @state[:workflows][name] = build_workflow(entry.dup).merge(status: to, error: nil, started_at: Time.now.iso8601)
       when Array
-        return [false, "No workflow for #{name}"] unless wf
-        return [false, "#{name} is #{status}, expected one of #{guard.join(', ')}"] unless guard.map(&:to_s).include?(status)
+        return [ false, "No workflow for #{name}" ] unless wf
+        return [ false, "#{name} is #{status}, expected one of #{guard.join(', ')}" ] unless guard.map(&:to_s).include?(status)
         wf[:status] = to
         wf[:error] = nil
       else
-        return [false, "No workflow for #{name}"] unless wf
-        return [false, "#{name} is #{status}, expected #{guard}"] unless status == guard.to_s
+        return [ false, "No workflow for #{name}" ] unless wf
+        return [ false, "#{name} is #{status}, expected #{guard}" ] unless status == guard.to_s
         wf[:status] = to
         wf[:error] = nil
       end
 
-      [true, nil]
+      [ true, nil ]
     end
   end
 
   def initialize(rails_root: ".", sidecar_dir: ".harden",
-                 allowed_write_paths: ["app/controllers", "test/"],
+                 allowed_write_paths: [ "app/controllers", "test/" ],
                  discovery_glob: "app/controllers/**/*_controller.rb",
-                 discovery_excludes: ["application_controller"],
+                 discovery_excludes: [ "application_controller" ],
                  test_path_resolver: nil,
                  enhance_sidecar_dir: ".enhance",
-                 enhance_allowed_write_paths: ["app/controllers", "app/views", "app/models", "app/services", "test/"],
+                 enhance_allowed_write_paths: [ "app/controllers", "app/views", "app/models", "app/services", "test/" ],
                  api_key: ENV["ANTHROPIC_API_KEY"],
                  lock_manager: nil,
                  scheduler: nil)

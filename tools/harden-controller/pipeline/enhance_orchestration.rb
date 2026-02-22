@@ -506,8 +506,8 @@ class Pipeline
       source_path = e_audit = nil
       @mutex.synchronize do
         wf = @state[:workflows][name]
-        return [false, "No workflow for #{name}"] unless wf
-        return [false, "#{name} is #{wf[:status]}, expected e_awaiting_decisions"] unless wf[:status] == "e_awaiting_decisions"
+        return [ false, "No workflow for #{name}" ] unless wf
+        return [ false, "#{name} is #{wf[:status]}, expected e_awaiting_decisions" ] unless wf[:status] == "e_awaiting_decisions"
 
         wf[:e_decisions] = decisions
         source_path = wf[:full_path]
@@ -554,11 +554,11 @@ class Pipeline
       # Advance workflow status
       @mutex.synchronize do
         wf = @state[:workflows][name]
-        return [false, "Workflow disappeared for #{name}"] unless wf
+        return [ false, "Workflow disappeared for #{name}" ] unless wf
         wf[:status] = "e_planning_batches"
       end
 
-      [true, nil]
+      [ true, nil ]
     end
 
     public
@@ -624,9 +624,9 @@ class Pipeline
     def replan_batches(name, operator_notes: nil)
       @mutex.synchronize do
         wf = @state[:workflows][name]
-        return [false, "No workflow for #{name}"] unless wf
+        return [ false, "No workflow for #{name}" ] unless wf
         unless wf[:status] == "e_awaiting_batch_approval"
-          return [false, "#{name} is #{wf[:status]}, expected e_awaiting_batch_approval"]
+          return [ false, "#{name} is #{wf[:status]}, expected e_awaiting_batch_approval" ]
         end
         wf[:status] = "e_planning_batches"
         wf[:error]  = nil
@@ -634,7 +634,7 @@ class Pipeline
 
       begin
         run_batch_planning(name, operator_notes: operator_notes)
-        [true, nil]
+        [ true, nil ]
       rescue => e
         @mutex.synchronize do
           wf = @state[:workflows][name]
@@ -645,7 +645,7 @@ class Pipeline
             add_error("Batch re-planning failed for #{name}: #{e.message}")
           end
         end
-        [false, sanitize_error(e.message)]
+        [ false, sanitize_error(e.message) ]
       end
     end
 
@@ -656,9 +656,9 @@ class Pipeline
     def start_replan_batches(name, operator_notes: nil)
       @mutex.synchronize do
         wf = @state[:workflows][name]
-        return [false, "No workflow for #{name}"] unless wf
+        return [ false, "No workflow for #{name}" ] unless wf
         unless wf[:status] == "e_awaiting_batch_approval"
-          return [false, "#{name} is #{wf[:status]}, expected e_awaiting_batch_approval"]
+          return [ false, "#{name} is #{wf[:status]}, expected e_awaiting_batch_approval" ]
         end
         wf[:status] = "e_planning_batches"
         wf[:error]  = nil
@@ -680,7 +680,7 @@ class Pipeline
         end
       end
 
-      [true, nil]
+      [ true, nil ]
     end
 
     # ── E7-E10: Batch Execution ───────────────────────────────

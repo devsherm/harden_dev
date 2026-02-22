@@ -142,7 +142,7 @@ class Scheduler
     # Snapshot the queue sorted by priority (stable sort preserves queued_at order)
     candidates = @mutex.synchronize do
       return if @shutdown  # no new dispatches after shutdown requested
-      @queue.sort_by { |item| [effective_priority(item), item.queued_at] }
+      @queue.sort_by { |item| [ effective_priority(item), item.queued_at ] }
     end
 
     candidates.each do |item|

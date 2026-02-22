@@ -490,7 +490,7 @@ post "/enhance/analyze" do
   controller = body["controller"]
   halt 400, { error: "No controller specified" }.to_json if controller.nil? || controller.empty?
 
-  ok, err = $pipeline.try_transition(controller, guard: ["h_complete", "e_enhance_complete"], to: "e_analyzing")
+  ok, err = $pipeline.try_transition(controller, guard: [ "h_complete", "e_enhance_complete" ], to: "e_analyzing")
   halt 409, { error: err }.to_json unless ok
 
   if $pipeline.scheduler
