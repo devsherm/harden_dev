@@ -151,7 +151,8 @@ class Scheduler
 
       # Try to acquire locks for this item (if it needs any)
       grant = attempt_lock(item)
-      next if grant == :conflict  # skip this item, try next
+      next if grant == :conflict  # lock held by another item, try next
+      next if grant == :removed   # permanently invalid, already dequeued
 
       dispatch_item(item, grant)
     end
@@ -168,7 +169,7 @@ class Scheduler
   rescue OverLockError
     # Directory paths not allowed — skip this item permanently
     @mutex.synchronize { @queue.delete(item) }
-    nil
+    :removed
   end
 
   # Move item from queue to active set and run its callback in a managed thread.

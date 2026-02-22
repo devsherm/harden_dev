@@ -246,7 +246,6 @@ class Pipeline
         raise "Pipeline cancelled" if cancelled?
         parsed = parse_json_response(result)
 
-        ensure_sidecar_dir(source_path)
         write_sidecar(source_path, "analysis.json", JSON.pretty_generate(parsed))
 
         @mutex.synchronize do

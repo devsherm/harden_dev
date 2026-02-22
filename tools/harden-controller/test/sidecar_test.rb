@@ -146,7 +146,6 @@ class SidecarTest < PipelineTestCase
 
     target = File.join(views_dir, "index.html.erb")
     File.write(target, "<h1>Posts</h1>")
-    pipeline.send(:ensure_sidecar_dir, target)
     pipeline.send(:write_sidecar, target, "analysis.json", '{"ok": true}')
 
     sidecar = File.join(views_dir, ".harden", "index.html.erb", "analysis.json")
@@ -164,19 +163,6 @@ class SidecarTest < PipelineTestCase
     result = pipeline.send(:sidecar_path, ctrl_path, "analysis.json")
     assert_includes result, "/.review/"
     refute_includes result, "/.harden/"
-  ensure
-    pipeline&.shutdown(timeout: 1) rescue nil
-  end
-
-  def test_ensure_sidecar_dir_creates_custom_dir
-    pipeline = Pipeline.new(rails_root: @tmpdir, sidecar_dir: ".review")
-    ctrl_path = File.join(@controllers_dir, "posts_controller.rb")
-    File.write(ctrl_path, "# stub")
-
-    pipeline.send(:ensure_sidecar_dir, ctrl_path)
-
-    expected_dir = File.join(@controllers_dir, ".review", "posts_controller")
-    assert Dir.exist?(expected_dir), "Expected directory #{expected_dir} to exist"
   ensure
     pipeline&.shutdown(timeout: 1) rescue nil
   end

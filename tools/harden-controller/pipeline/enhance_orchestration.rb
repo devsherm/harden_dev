@@ -77,17 +77,6 @@ class Pipeline
 
     private
 
-    # Compute the path to a file within the .enhance/ sidecar directory.
-    # Structure: <controller_dir>/.enhance/<controller_name>/<filename>
-    def enhance_sidecar_path(target_path, filename)
-      File.join(
-        File.dirname(target_path),
-        @enhance_sidecar_dir,
-        File.basename(target_path, ".rb"),
-        filename
-      )
-    end
-
     # Gather view files associated with a controller.
     # Returns a hash of { relative_path => content }.
     # Accepts the full controller path to preserve namespace directories.

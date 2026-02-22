@@ -270,9 +270,9 @@ class Pipeline
   # Drop oldest completed queries when over the cap (caller holds @mutex)
   def prune_queries
     return if @queries.length <= MAX_QUERIES
-    removable = @queries.select { |q| %w[complete error].include?(q[:status]) }
-    remove_count = @queries.length - MAX_QUERIES
-    removable.first(remove_count).each { |q| @queries.delete(q) }
+    excess = @queries.length - MAX_QUERIES
+    removed = 0
+    @queries.reject! { |q| removed < excess && %w[complete error].include?(q[:status]) && (removed += 1) }
     # If still over cap (too many pending), drop oldest pending
     @queries.shift while @queries.length > MAX_QUERIES
   end

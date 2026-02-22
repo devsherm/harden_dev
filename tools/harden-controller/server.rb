@@ -86,14 +86,6 @@ before do
             "Vary" => "Origin"
   end
 
-  # ── Rate-limit bookkeeping: prune expired entries if over cap ──
-  AUTH_MUTEX.synchronize do
-    if AUTH_ATTEMPTS.size > AUTH_MAX_TRACKED_IPS
-      now_rl = Time.now.to_i
-      AUTH_ATTEMPTS.delete_if { |_, v| (now_rl - v[:first_at]) >= AUTH_WINDOW }
-    end
-  end
-
   # ── Passcode auth gate ──────────────────────────────────
   next if HardenAuth.passcode.nil?                         # no passcode configured → open
   next if request.path_info == "/auth" && request.post? # login endpoint
@@ -205,6 +197,14 @@ end
 
 post "/auth" do
   ip = client_ip
+
+  # ── Rate-limit bookkeeping: prune expired entries if over cap ──
+  AUTH_MUTEX.synchronize do
+    if AUTH_ATTEMPTS.size > AUTH_MAX_TRACKED_IPS
+      now_rl = Time.now.to_i
+      AUTH_ATTEMPTS.delete_if { |_, v| (now_rl - v[:first_at]) >= AUTH_WINDOW }
+    end
+  end
 
   # ── Rate limiting ───────────────────────────────────────
   AUTH_MUTEX.synchronize do

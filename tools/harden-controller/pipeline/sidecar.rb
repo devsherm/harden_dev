@@ -10,9 +10,15 @@ class Pipeline
       File.join(File.dirname(target_path), @sidecar_dir, File.basename(target_path, ".rb"), filename)
     end
 
-    def ensure_sidecar_dir(target_path)
-      dir = File.join(File.dirname(target_path), @sidecar_dir, File.basename(target_path, ".rb"))
-      FileUtils.mkdir_p(dir)
+    # Compute the path to a file within the .enhance/ sidecar directory.
+    # Structure: <controller_dir>/.enhance/<controller_name>/<filename>
+    def enhance_sidecar_path(target_path, filename)
+      File.join(
+        File.dirname(target_path),
+        @enhance_sidecar_dir,
+        File.basename(target_path, ".rb"),
+        filename
+      )
     end
 
     def write_enhance_sidecar(target_path, filename, content)
@@ -27,6 +33,7 @@ class Pipeline
 
     def write_sidecar(target_path, filename, content)
       path = sidecar_path(target_path, filename)
+      FileUtils.mkdir_p(File.dirname(path))
       real = File.realpath(File.dirname(path))
       unless @allowed_write_paths.any? { |p|
         allowed_real = File.realpath(File.join(@rails_root, p)) rescue next
