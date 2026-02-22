@@ -310,13 +310,15 @@ class Pipeline
                   tests_failed_status: "h_tests_failed",
                   fix_prompt_fn:       method(:hardening_fix_tests_prompt),
                   prompt_key:          :h_fix_tests,
-                  next_phase_fn:       method(:run_ci_checks))
+                  next_phase_fn:       method(:run_ci_checks),
+                  copy_path_filter:    /\Atest\//)
     end
 
     private
 
-    def hardening_fix_tests_prompt(ctrl_name, source, output, analysis_json, staging_dir:)
-      Prompts.fix_tests(ctrl_name, source, output, analysis_json, staging_dir: staging_dir)
+    def hardening_fix_tests_prompt(ctrl_name, _source, output, analysis_json, staging_dir:)
+      decision = @mutex.synchronize { @state[:workflows][ctrl_name]&.[](:decision) }
+      Prompts.fix_tests(ctrl_name, output, analysis_json, decision, staging_dir: staging_dir)
     end
 
     public

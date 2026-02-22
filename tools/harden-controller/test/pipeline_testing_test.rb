@@ -33,10 +33,11 @@ class PipelineTestingTest < OrchestrationTestCase
   end
 
   def test_fail_then_fix_succeeds
-    seed_workflow(@ctrl_name, status: "h_hardened", analysis: analysis_fixture)
+    seed_workflow(@ctrl_name, status: "h_hardened", analysis: analysis_fixture,
+                  decision: decision_fixture)
     stub_spawn_sequence([["FAIL output", false], ["0 failures", true]])
     stub_claude_call(fix_tests_fixture)
-    stub_copy_from_staging(@ctrl_path)
+    stub_copy_from_staging(@test_path, "# updated test")
     ci_recorder = capture_chained_call(:run_ci_checks)
 
     @pipeline.run_testing(@ctrl_name)
@@ -46,14 +47,15 @@ class PipelineTestingTest < OrchestrationTestCase
     assert_equal 2, wf[:test_results][:attempts].length
     assert wf[:test_results][:passed]
 
-    # Controller file rewritten by copy_from_staging stub
-    assert_equal HARDENED_SOURCE, File.read(@ctrl_path)
+    # Test file rewritten by copy_from_staging stub
+    assert_equal "# updated test", File.read(@test_path)
 
     assert ci_recorder.called?
   end
 
   def test_all_attempts_fail
-    seed_workflow(@ctrl_name, status: "h_hardened", analysis: analysis_fixture)
+    seed_workflow(@ctrl_name, status: "h_hardened", analysis: analysis_fixture,
+                  decision: decision_fixture)
     # 1 initial + MAX_FIX_ATTEMPTS(2) retries = 3 spawn calls
     stub_spawn(output: "FAIL", success: false)
     stub_claude_call(fix_tests_fixture)

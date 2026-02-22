@@ -44,9 +44,10 @@ class BatchExecutionTest < OrchestrationTestCase
 
   FIX_TESTS_RESPONSE = {
     "status" => "fixed",
-    "files_modified" => [],
-    "fixes_applied" => [],
-    "hardening_reverted" => []
+    "files_modified" => [
+      { "path" => "test/controllers/blog/posts_controller_test.rb", "action" => "modified" }
+    ],
+    "fixes_applied" => []
   }.freeze
 
   FIX_CI_RESPONSE = {
@@ -71,7 +72,10 @@ class BatchExecutionTest < OrchestrationTestCase
         "id" => "batch_001",
         "title" => "Add eager loading",
         "items" => ["item_001"],
-        "write_targets" => ["app/controllers/blog/posts_controller.rb"],
+        "write_targets" => [
+          "app/controllers/blog/posts_controller.rb",
+          "test/controllers/blog/posts_controller_test.rb"
+        ],
         "estimated_effort" => "low",
         "rationale" => "High impact, low effort"
       }
@@ -84,7 +88,10 @@ class BatchExecutionTest < OrchestrationTestCase
         "id" => "batch_001",
         "title" => "Add eager loading",
         "items" => ["item_001"],
-        "write_targets" => ["app/controllers/blog/posts_controller.rb"],
+        "write_targets" => [
+          "app/controllers/blog/posts_controller.rb",
+          "test/controllers/blog/posts_controller_test.rb"
+        ],
         "estimated_effort" => "low",
         "rationale" => "High impact, low effort"
       },
@@ -94,7 +101,8 @@ class BatchExecutionTest < OrchestrationTestCase
         "items" => ["item_002"],
         "write_targets" => [
           "app/controllers/blog/posts_controller.rb",
-          "app/models/blog/post.rb"
+          "app/models/blog/post.rb",
+          "test/controllers/blog/posts_controller_test.rb"
         ],
         "estimated_effort" => "medium",
         "rationale" => "Medium effort"

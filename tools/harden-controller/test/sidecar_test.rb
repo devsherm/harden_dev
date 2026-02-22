@@ -256,6 +256,41 @@ class SidecarTest < PipelineTestCase
     end
   end
 
+  def test_copy_from_staging_with_path_filter_copies_only_matching
+    ctrl_path = File.join(@controllers_dir, "posts_controller.rb")
+    File.write(ctrl_path, "# original")
+
+    test_dir = File.join(@tmpdir, "test", "controllers", "blog")
+    FileUtils.mkdir_p(test_dir)
+    test_path = File.join(test_dir, "posts_controller_test.rb")
+    File.write(test_path, "# original test")
+
+    # Use a pipeline that allows both app/controllers and test/ writes
+    pipeline = Pipeline.new(rails_root: @tmpdir, allowed_write_paths: ["app/controllers", "test/"])
+
+    staging_dir = Dir.mktmpdir("staging-")
+    begin
+      # Stage both a controller file and a test file
+      staged_ctrl_dir = File.join(staging_dir, "app", "controllers", "blog")
+      staged_test_dir = File.join(staging_dir, "test", "controllers", "blog")
+      FileUtils.mkdir_p(staged_ctrl_dir)
+      FileUtils.mkdir_p(staged_test_dir)
+      File.write(File.join(staged_ctrl_dir, "posts_controller.rb"), "# hardened")
+      File.write(File.join(staged_test_dir, "posts_controller_test.rb"), "# updated test")
+
+      # Copy with path_filter that only matches test/ files
+      pipeline.send(:copy_from_staging, staging_dir, path_filter: /\Atest\//)
+
+      # Test file should be updated
+      assert_equal "# updated test", File.read(test_path)
+      # Controller file should NOT be updated (filtered out)
+      assert_equal "# original", File.read(ctrl_path)
+    ensure
+      FileUtils.rm_rf(staging_dir)
+      pipeline&.shutdown(timeout: 1) rescue nil
+    end
+  end
+
   def test_copy_from_staging_rejects_paths_outside_allowed
     staging_dir = Dir.mktmpdir("staging-")
     begin

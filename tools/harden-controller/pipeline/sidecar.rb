@@ -28,7 +28,10 @@ class Pipeline
     def write_sidecar(target_path, filename, content)
       path = sidecar_path(target_path, filename)
       real = File.realpath(File.dirname(path))
-      unless @allowed_write_paths.any? { |p| real.start_with?("#{File.realpath(File.join(@rails_root, p))}/") }
+      unless @allowed_write_paths.any? { |p|
+        allowed_real = File.realpath(File.join(@rails_root, p)) rescue next
+        real.start_with?("#{allowed_real}/")
+      }
         raise "Sidecar path #{path} escapes allowed directories"
       end
       File.write(path, content.end_with?("\n") ? content : "#{content}\n")
@@ -52,7 +55,10 @@ class Pipeline
       else
         # Hardening mode: validate against allowed_write_paths (existing behavior)
         real = File.realpath(File.dirname(path))
-        unless @allowed_write_paths.any? { |p| real.start_with?("#{File.realpath(File.join(@rails_root, p))}/") }
+        unless @allowed_write_paths.any? { |p|
+          allowed_real = File.realpath(File.join(@rails_root, p)) rescue next
+          real.start_with?("#{allowed_real}/")
+        }
           raise "Path #{path} escapes allowed directories"
         end
       end
@@ -68,10 +74,11 @@ class Pipeline
     # Walk the staging directory and copy each file to its real path via safe_write.
     # staging_dir mirrors the app directory structure:
     #   staging/app/controllers/posts_controller.rb → app/controllers/posts_controller.rb
-    def copy_from_staging(staging_dir, grant_id: nil)
+    def copy_from_staging(staging_dir, grant_id: nil, path_filter: nil)
       Dir.glob(File.join(staging_dir, "**", "*")).each do |staged_file|
         next if File.directory?(staged_file)
         relative = staged_file.sub("#{staging_dir}/", "")
+        next if path_filter && relative !~ path_filter
         real_path = File.join(@rails_root, relative)
         FileUtils.mkdir_p(File.dirname(real_path))
         safe_write(real_path, File.read(staged_file), grant_id: grant_id)

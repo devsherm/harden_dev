@@ -795,8 +795,8 @@ class Pipeline
             fixing_status:       "e_fixing_tests",
             tested_status:       "e_batch_tested",
             tests_failed_status: "e_tests_failed",
-            fix_prompt_fn: ->(_ctrl, src, output, _analysis_json, staging_dir:) {
-              Prompts.e_fix_tests(name, output, captured_analysis, staging_dir)
+            fix_prompt_fn: ->(_ctrl, _src, output, _analysis_json, staging_dir:) {
+              Prompts.e_fix_tests(name, output, captured_analysis, captured_batch_items, staging_dir)
             },
             prompt_key:          :"e_fix_tests_#{batch_id}",
             phase_label:         "Enhance testing (#{batch_id})",
@@ -804,7 +804,8 @@ class Pipeline
             staging_subdir:      "staging",
             analysis_key:        :e_analysis,
             sidecar_output_dir:  batch_sidecar_dir,
-            grant_id:            grant.id
+            grant_id:            grant.id,
+            copy_path_filter:    /\Atest\//
           )
           @lock_manager.renew(grant.id)
 

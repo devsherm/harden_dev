@@ -106,7 +106,7 @@ class Pipeline
   end
 
   def initialize(rails_root: ".", sidecar_dir: ".harden",
-                 allowed_write_paths: ["app/controllers"],
+                 allowed_write_paths: ["app/controllers", "test/"],
                  discovery_glob: "app/controllers/**/*_controller.rb",
                  discovery_excludes: ["application_controller"],
                  test_path_resolver: nil,

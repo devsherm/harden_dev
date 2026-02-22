@@ -238,7 +238,8 @@ class Pipeline
                     fix_prompt_fn:, prompt_key:, next_phase_fn: nil,
                     phase_label: "Testing", grant_id: nil,
                     sidecar_dir: @sidecar_dir, staging_subdir: "staging",
-                    analysis_key: :analysis, sidecar_output_dir: nil)
+                    analysis_key: :analysis, sidecar_output_dir: nil,
+                    copy_path_filter: nil)
       source_path = ctrl_name = nil
       @mutex.synchronize do
         workflow = @state[:workflows][name]
@@ -299,7 +300,7 @@ class Pipeline
               @prompt_store[name][prompt_key] = prompt
             end
 
-            copy_from_staging(stg, grant_id: grant_id)
+            copy_from_staging(stg, grant_id: grant_id, path_filter: copy_path_filter)
 
             # Re-run tests
             @mutex.synchronize do

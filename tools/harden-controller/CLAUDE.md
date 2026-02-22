@@ -94,7 +94,7 @@ The server is hardened for ngrok exposure:
 - Security headers: CSP, HSTS, X-Frame-Options DENY, no-referrer
 - SSE connection limit (4 max)
 - SSE timeout (20 minutes)
-- `safe_write` validates paths stay within `allowed_write_paths` (default: `app/controllers`)
+- `safe_write` validates paths stay within `allowed_write_paths` (default: `app/controllers`, `test/`)
 - Process groups for subprocess management (no orphans)
 - Error messages sanitized to strip `RAILS_ROOT` paths
 
@@ -122,7 +122,7 @@ If you need client-only state (like toggle open/closed), add it to `perControlle
 |---|---|---|
 | `rails_root` | `"."` | Path to the target Rails app |
 | `sidecar_dir` | `".harden"` | Directory name for sidecar files (created next to each target) |
-| `allowed_write_paths` | `["app/controllers"]` | Directories (relative to `rails_root`) that `safe_write` and `write_sidecar` permit writes to |
+| `allowed_write_paths` | `["app/controllers", "test/"]` | Directories (relative to `rails_root`) that `safe_write` and `write_sidecar` permit writes to |
 | `discovery_glob` | `"app/controllers/**/*_controller.rb"` | Glob pattern (relative to `rails_root`) for target discovery |
 | `discovery_excludes` | `["application_controller"]` | Basenames (without `.rb`) to skip during discovery |
 | `test_path_resolver` | Default controller→test mapping | Lambda `(target_path, rails_root) → test_path or nil` for deriving test file paths |

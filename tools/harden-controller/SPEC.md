@@ -51,7 +51,7 @@ discover → h_analyzing → h_awaiting_decisions
       └──→ h_tests_failed (retry available)
 ```
 
-Discovery is global (one pass over the entire `discovery_glob`). All subsequent phases operate per-controller. The phase chain from `h_hardening` through `h_verifying` executes sequentially within a single thread per controller — `run_hardening` calls `run_testing`, which calls `run_ci_checks`, which calls `run_verification`. The `h_awaiting_decisions` phase is a human gate that breaks this chain. All write phases use the staging→copy pattern (see Staging Write Pattern).
+Discovery is global (one pass over the entire `discovery_glob`). All subsequent phases operate per-controller. The phase chain from `h_hardening` through `h_verifying` executes sequentially within a single thread per controller — `run_hardening` calls `run_testing`, which calls `run_ci_checks`, which calls `run_verification`. The `h_awaiting_decisions` phase is a human gate that breaks this chain. All write phases use the staging→copy pattern (see Staging Write Pattern). The H3.5 test-fix agent is intent-based: it receives the analysis and operator decision (not the hardened source), writes only test files, and uses a `copy_path_filter` to restrict staging→copy to `test/` paths.
 
 When a controller reaches `h_complete`, it becomes eligible for enhance mode. The operator starts enhance analysis via the UI — the transition is not automatic.
 
@@ -109,7 +109,7 @@ Enhance mode phases operate at two granularities: phases through `e_awaiting_bat
 | E5 | Decide | Controller | — | No | Yes (TODO/DEFER/REJECT) | Approved TODOs |
 | E6 | Batch plan | Controller | Per-controller | No | Yes (accept or reject with notes) | Batch definitions + write targets |
 | E7 | Apply | Batch | Sequential* | Yes | No | Modified files |
-| E8 | Test/fix | Batch | Sequential | Yes (held) | No | Test results |
+| E8 | Test/fix (test-files-only) | Batch | Sequential | Yes (held) | No | Test results |
 | E9 | CI/fix | Batch | Sequential | Yes (held) | No | CI results |
 | E10 | Verify | Batch | Sequential | Yes (held) | No | Verification report |
 
@@ -156,13 +156,13 @@ Status: `e_auditing`
 
 Status: `e_awaiting_decisions`
 
-**E6 — Batch plan**: From approved TODO items, a `claude -p --dangerously-skip-permissions` call proposes execution batches. Batching considers effort (high-effort items get their own batch), file overlap (items touching the same files batch together), and dependencies (dependent items batch together or are ordered). Each batch definition includes the TODO items, `write_targets` (specific file paths), and estimated effort. The operator reviews and either accepts the plan or rejects it with notes (triggering re-planning with the operator's notes as additional context).
+**E6 — Batch plan**: From approved TODO items, a `claude -p --dangerously-skip-permissions` call proposes execution batches. Batching considers effort (high-effort items get their own batch), file overlap (items touching the same files batch together), and dependencies (dependent items batch together or are ordered). Each batch definition includes the TODO items, `write_targets` (specific file paths including test files that cover the modified code), and estimated effort. The operator reviews and either accepts the plan or rejects it with notes (triggering re-planning with the operator's notes as additional context).
 
 Input: approved TODO items + analysis document + controller source code.
 Output: ordered list of batch definitions with write_targets.
 Status: `e_planning_batches` (AI call) → `e_awaiting_batch_approval` (human gate, not in ACTIVE_STATUSES). Follows the same pattern as `h_analyzing` → `h_awaiting_decisions`. Re-planning is unbounded — the operator controls the loop. On rejection, the status cycles: `e_awaiting_batch_approval` → `e_planning_batches` → `e_awaiting_batch_approval`.
 
-**E7–E10 — Apply → Test → CI → Verify**: Per batch, sequential within a controller. The Scheduler dispatches one batch at a time per controller. The thread acquires write locks at the start of E7 and runs the full apply→test→ci→verify chain sequentially, holding the grant throughout. These phases use the shared core orchestration (same as hardening's harden/test/ci/verify) with enhance-mode-specific prompts and the staging→copy write pattern (see Staging Write Pattern). On completion or error, all locks for the batch are released via `ensure` block. Different controllers' batches can execute concurrently — the LockManager mediates shared resource access.
+**E7–E10 — Apply → Test → CI → Verify**: Per batch, sequential within a controller. The Scheduler dispatches one batch at a time per controller. The thread acquires write locks at the start of E7 and runs the full apply→test→ci→verify chain sequentially, holding the grant throughout. These phases use the shared core orchestration (same as hardening's harden/test/ci/verify) with enhance-mode-specific prompts and the staging→copy write pattern (see Staging Write Pattern). On completion or error, all locks for the batch are released via `ensure` block. Different controllers' batches can execute concurrently — the LockManager mediates shared resource access. The E8 test-fix agent is intent-based: it receives the batch items and analysis (not the implementation source), writes only test files, and uses a `copy_path_filter` to restrict staging→copy to `test/` paths.
 
 The workflow's `current_batch_id` tracks which batch is active. The workflow `status` reflects the current batch's phase: `e_applying` → `e_testing` / `e_fixing_tests` → `e_ci_checking` / `e_fixing_ci` → `e_verifying` → `e_batch_complete`. If the fix loop is exhausted, the batch enters `e_tests_failed` or `e_ci_failed` — grant is released, retry re-runs the batch from E7 (re-acquiring locks). When a batch reaches `e_batch_complete`, the next batch begins (advancing `current_batch_id`). When the last batch completes, the workflow status advances to `e_enhance_complete`.
 
@@ -383,6 +383,8 @@ Both modes use the same write mechanism: `claude -p` agents write modified files
 
 **Fix loops** follow the same pattern: the fix agent receives the test/CI output, writes corrected files to the staging directory, and the pipeline re-copies via `safe_write`.
 
+**Path filtering (`copy_path_filter`):** `copy_from_staging` accepts an optional `path_filter:` parameter (a Regexp). When provided, only files whose relative path matches the filter are copied from staging to real paths. This enables per-phase write restriction — the test-fix phases (H3.5 and E8) use `path_filter: /\Atest\//` to ensure only test files are copied, preventing the test-fix agent from modifying implementation files even if it writes them to staging.
+
 **Why staging, not JSON return:** Returning full file contents in JSON works for hardening (one controller file) but scales poorly for enhance mode batches (multiple files). The staging pattern is uniform across both modes, simplifies `shared_phases.rb` (one write path, not two), and lets agents work naturally with their filesystem tools.
 
 ### Server Layer
@@ -532,6 +534,8 @@ Enhance mode adds UI for: research topic management (API call vs manual paste), 
 - **`shutdownServer()` uses `innerHTML`**: This is intentional — it is a terminal state with no further renders. Converting to morphdom would add complexity with no benefit.
 
 - **Port fallback with TOCTOU retry**: `find_open_port` checks the preferred port, falling back to an OS-assigned port. If the port is taken between check and bind, up to `MAX_PORT_RETRIES` (3) retries occur.
+
+- **Intent-based test independence**: Test-fix agents (H3.5 and E8) run as separate `claude -p` calls from the implementation agents. They receive the same intent guidance (analysis + decisions/batch items) that the implementation agent received, not the implementation output. They are restricted to writing test files only — enforced structurally via `copy_path_filter: /\Atest\//` on the staging→copy step. This prevents the perverse incentive of reverting implementation changes to make tests pass, or rubber-stamping by writing tests that match whatever code was produced. The test agent independently verifies that the intended behavior was implemented correctly.
 
 ## Validation Logic
 
@@ -691,7 +695,7 @@ Pipeline.new(
 
   # Hardening mode options
   sidecar_dir: ".harden",
-  allowed_write_paths: ["app/controllers"],
+  allowed_write_paths: ["app/controllers", "test/"],
 
   # Enhance mode options
   enhance_sidecar_dir: ".enhance",

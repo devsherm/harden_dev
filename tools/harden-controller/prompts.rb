@@ -102,41 +102,39 @@ module Prompts
     PROMPT
   end
 
-  # Phase 3.5: Fix failing tests after hardening
-  def self.fix_tests(controller_name, hardened_source, test_output, analysis_json, staging_dir:)
+  # Phase 3.5: Fix failing tests after hardening (intent-based, test-files-only)
+  def self.fix_tests(controller_name, test_output, analysis_json, decision, staging_dir:)
     <<~PROMPT
-      You are a Rails security hardening specialist. The hardened controller below causes test failures.
-      Fix the controller so tests pass while preserving as many hardening changes as possible.
+      You are a Rails test engineer. After security hardening was applied to #{controller_name}, some tests are failing. Your job is to update the test files so they verify the intended hardening behavior. Use --dangerously-skip-permissions to read any app code you need for context.
 
       ## Controller: #{controller_name}
-
-      ### Hardened Source (current)
-      ```ruby
-      #{hardened_source}
-      ```
 
       ### Test Output
       ```
       #{test_output}
       ```
 
-      ### Original Analysis
+      ### Analysis (what the hardening addressed)
       ```json
       #{analysis_json}
       ```
 
+      ### Operator Decision
+      #{decision_instructions(decision)}
+
       ## Your Task
 
       1. Read the test failures carefully
-      2. Identify which hardening changes broke the tests
-      3. Fix the controller so tests pass
-      4. Preserve as many security hardening changes as possible — only revert what is necessary to fix tests
-      5. Write the modified files to the staging directory at:
+      2. Understand the intended hardening behavior from the analysis and operator decision above
+      3. Read the existing test files to understand their structure and conventions
+      4. Update the test files so they verify the intended hardening behavior
+      5. Do NOT read or modify implementation files (controllers, models, etc.) — only test files
+      6. Write the modified test files to the staging directory at:
            #{staging_dir}
 
       The staging directory mirrors the app directory structure. For example, to modify
-      `app/controllers/blog/posts_controller.rb`, write to:
-        #{staging_dir}/app/controllers/blog/posts_controller.rb
+      `test/controllers/blog/posts_controller_test.rb`, write to:
+        #{staging_dir}/test/controllers/blog/posts_controller_test.rb
 
       Create any necessary subdirectories within the staging directory.
 
@@ -148,16 +146,15 @@ module Prompts
         "controller": "#{controller_name}",
         "status": "fixed",
         "files_modified": [
-          { "path": "app/controllers/blog/posts_controller.rb", "action": "modified" }
+          { "path": "test/controllers/blog/posts_controller_test.rb", "action": "modified" }
         ],
         "fixes_applied": [
           {
-            "description": "What was changed to fix the test failure",
-            "hardening_preserved": true,
+            "finding_id": "finding_001",
+            "description": "What was changed in the test to verify the hardening",
             "notes": "Any relevant context"
           }
-        ],
-        "hardening_reverted": ["List of hardening changes that had to be reverted, if any"]
+        ]
       }
     PROMPT
   end
@@ -576,7 +573,7 @@ module Prompts
       - **Dependencies**: Dependent items should be in the same batch or ordered correctly
       - **Risk**: Higher-risk changes first (easier to validate incrementally)
 
-      For each batch, declare the specific files that will be modified (`write_targets`). Be specific — list individual files, not directories.
+      For each batch, declare the specific files that will be modified (`write_targets`). Be specific — list individual files, not directories. For each batch, also include the test file(s) that cover the modified code in `write_targets` — the testing phase will need write access to update them.
 
       ## Output Format
 
@@ -660,10 +657,10 @@ module Prompts
     PROMPT
   end
 
-  # E8 — Fix tests: fix failing tests after batch apply (staging write pattern)
-  def self.e_fix_tests(controller_name, test_output, analysis, staging_dir)
+  # E8 — Fix tests: fix failing tests after batch apply (intent-based, test-files-only)
+  def self.e_fix_tests(controller_name, test_output, analysis, batch_items, staging_dir)
     <<~PROMPT
-      You are a senior Rails engineer. A batch of improvements applied to #{controller_name} has caused test failures. Fix the code so tests pass while preserving as many improvements as possible. Use --dangerously-skip-permissions to read any app code you need for context.
+      You are a Rails test engineer. A batch of improvements was applied to #{controller_name} and some tests are failing. Your job is to update the test files so they verify the intended improvement behavior. Use --dangerously-skip-permissions to read any app code you need for context.
 
       ### Test Output
       ```
@@ -675,14 +672,19 @@ module Prompts
       #{analysis}
       ```
 
+      ### Batch Items (what the improvements addressed)
+      ```json
+      #{batch_items.to_json}
+      ```
+
       ## Your Task
 
       1. Read the test failures carefully
-      2. Read the current state of modified files in the staging directory or app directory
-      3. Identify which changes broke the tests
-      4. Fix the code so tests pass
-      5. Preserve as many improvements as possible — only revert what is necessary
-      6. Write the corrected files to the staging directory at:
+      2. Understand the intended improvement behavior from the batch items and analysis above
+      3. Read the existing test files to understand their structure and conventions
+      4. Update the test files so they verify the intended improvement behavior
+      5. Do NOT read or modify implementation files (controllers, models, etc.) — only test files
+      6. Write the modified test files to the staging directory at:
            #{staging_dir}
 
       The staging directory mirrors the app directory structure.
@@ -695,16 +697,15 @@ module Prompts
         "controller": "#{controller_name}",
         "status": "fixed",
         "files_modified": [
-          { "path": "app/controllers/blog/posts_controller.rb", "action": "modified" }
+          { "path": "test/controllers/blog/posts_controller_test.rb", "action": "modified" }
         ],
         "fixes_applied": [
           {
-            "description": "What was changed to fix the test failure",
-            "improvement_preserved": true,
+            "item_id": "item_001",
+            "description": "What was changed in the test to verify the improvement",
             "notes": "Any relevant context"
           }
-        ],
-        "improvements_reverted": ["List of improvements that had to be reverted, if any"]
+        ]
       }
     PROMPT
   end
