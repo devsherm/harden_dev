@@ -424,6 +424,8 @@ class Pipeline
         raise "Pipeline cancelled" if cancelled?
         parsed = parse_json_response(result)
 
+        copy_from_staging(stg, grant_id: grant_id)
+
         sidecar_file_path = File.join(output_dir, sidecar_file)
         content = JSON.pretty_generate(parsed)
         File.write(sidecar_file_path, content.end_with?("\n") ? content : "#{content}\n")
@@ -436,8 +438,6 @@ class Pipeline
           @prompt_store[name] ||= {}
           @prompt_store[name][prompt_key] = prompt
         end
-
-        copy_from_staging(stg, grant_id: grant_id)
       rescue => e
         @mutex.synchronize do
           wf = @state[:workflows][name]

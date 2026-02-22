@@ -89,18 +89,21 @@ class PipelineResetTest < PipelineTestCase
     assert_empty lock_manager.active_grants, "All grants should be released after reset"
   end
 
-  def test_reset_stops_scheduler
+  def test_reset_restarts_scheduler
     scheduler = @pipeline.instance_variable_get(:@scheduler)
     scheduler.start
 
-    assert scheduler.instance_variable_get(:@dispatch_thread)&.alive?,
-           "Scheduler dispatch thread should be running"
+    old_thread = scheduler.instance_variable_get(:@dispatch_thread)
+    assert old_thread&.alive?, "Scheduler dispatch thread should be running"
 
     @pipeline.reset!
 
     sleep 0.2
-    refute scheduler.instance_variable_get(:@dispatch_thread)&.alive?,
-           "Scheduler dispatch thread should be stopped after reset"
+    new_thread = scheduler.instance_variable_get(:@dispatch_thread)
+    assert new_thread&.alive?,
+           "Scheduler dispatch thread should be running after reset"
+    refute_same old_thread, new_thread,
+                "Scheduler should have a new dispatch thread after reset"
   end
 
   def test_to_json_includes_lock_state

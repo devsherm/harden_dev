@@ -180,6 +180,7 @@ class Pipeline
     # Clear enhance mode state
     @lock_manager.release_all
     @scheduler.stop
+    @scheduler.start
   end
 
   # ── Helpers ─────────────────────────────────────────────────

@@ -30,7 +30,7 @@ class Pipeline
         source = File.read(source_path)
 
         # Gather views associated with this controller
-        views = gather_views(ctrl_name)
+        views = gather_views(source_path)
 
         # Gather routes excerpt
         routes = gather_routes
@@ -90,10 +90,11 @@ class Pipeline
 
     # Gather view files associated with a controller.
     # Returns a hash of { relative_path => content }.
-    def gather_views(ctrl_name)
-      # Derive view directory name from controller name
-      # e.g. "posts_controller" → "posts", "blog/posts_controller" → "blog/posts"
-      view_name = ctrl_name.sub(/_controller\z/, "")
+    # Accepts the full controller path to preserve namespace directories.
+    # e.g. "/rails_root/app/controllers/blog/posts_controller.rb" → "app/views/blog/posts/"
+    def gather_views(source_path)
+      relative = source_path.sub("#{@rails_root}/", "")
+      view_name = relative.sub(%r{\Aapp/controllers/}, "").sub(/_controller\.rb\z/, "")
       view_dir = File.join(@rails_root, "app", "views", view_name)
       views = {}
       if Dir.exist?(view_dir)
