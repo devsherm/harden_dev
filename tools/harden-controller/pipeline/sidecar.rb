@@ -22,7 +22,7 @@ class Pipeline
       unless @enhance_allowed_write_paths.any? { |p| real.start_with?("#{File.realpath(File.join(@rails_root, p))}/") }
         raise "Enhance sidecar path #{path} escapes allowed directories"
       end
-      File.write(path, content)
+      File.write(path, content.end_with?("\n") ? content : "#{content}\n")
     end
 
     def write_sidecar(target_path, filename, content)

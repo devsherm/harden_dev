@@ -143,6 +143,7 @@ class Pipeline
     @api_semaphore = Mutex.new
     @api_slots = ConditionVariable.new
     @api_active = 0
+    @research_threads = []
     @lock_manager = lock_manager || LockManager.new
     @scheduler = scheduler || Scheduler.new(
       lock_manager: @lock_manager,
@@ -159,6 +160,8 @@ class Pipeline
     @mutex.synchronize do
       @threads.each { |t| t.kill if t.alive? }
       @threads.clear
+      @research_threads.each { |t| t.kill if t.alive? }
+      @research_threads.clear
       @cancelled = false
       @state[:phase] = "idle"
       @state[:controllers] = []
@@ -205,6 +208,19 @@ class Pipeline
       end
       @cached_json
     end
+  end
+
+  def lock_state_json
+    {
+      active_grants: @lock_manager.active_grants.map { |g|
+        { id: g.id, holder: g.holder, write_paths: g.write_paths,
+          acquired_at: g.acquired_at.iso8601, expires_at: g.expires_at.iso8601 }
+      },
+      queue_depth:  @scheduler.queue_depth,
+      active_items: @scheduler.active_work_items.map { |wi|
+        { id: wi.id, workflow: wi.workflow, phase: wi.phase, status: wi.status }
+      }
+    }.to_json
   end
 
   def get_prompt(controller_name, phase)

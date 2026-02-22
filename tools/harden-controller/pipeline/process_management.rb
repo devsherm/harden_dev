@@ -18,8 +18,10 @@ class Pipeline
             end
           end
         end
-        $stderr.puts "[safe_thread] #{workflow_name || 'unnamed'} died: #{e.class}: #{e.message}"
-        $stderr.puts e.backtrace.first(5).join("\n")
+        unless e.message == "Pipeline is shutting down" || e.message == "Pipeline cancelled"
+          $stderr.puts "[safe_thread] #{workflow_name || 'unnamed'} died: #{e.class}: #{e.message}"
+          $stderr.puts e.backtrace.first(5).join("\n")
+        end
       end
       @mutex.synchronize do
         @threads.reject! { |t| !t.alive? }
@@ -39,7 +41,7 @@ class Pipeline
     def shutdown(timeout: 5)
       threads = @mutex.synchronize do
         @cancelled = true
-        @threads.dup
+        @threads.dup + @research_threads.dup
       end
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       threads.each do |t|

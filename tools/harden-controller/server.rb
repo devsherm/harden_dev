@@ -317,6 +317,11 @@ VALID_PROMPT_PHASES = %w[
   e_apply e_fix_tests e_fix_ci e_verify
 ].freeze
 
+ENHANCE_BATCH_STATUSES = %w[
+  e_applying e_testing e_fixing_tests e_ci_checking e_fixing_ci e_verifying
+  e_batch_applied e_batch_tested e_batch_ci_passed e_batch_complete
+].freeze
+
 get "/pipeline/:name/prompts/:phase" do
   content_type :json
   halt 400, { error: "Invalid phase" }.to_json unless VALID_PROMPT_PHASES.include?(params[:phase])
@@ -615,11 +620,6 @@ post "/enhance/retry" do
   # Extraction chain phases (E2-E4) retry from e_extracting.
   # Batch planning (E6) retries from e_planning_batches.
   # Default (nil / E0) retries from e_analyzing.
-  BATCH_STATUSES = %w[
-    e_applying e_testing e_fixing_tests e_ci_checking e_fixing_ci e_verifying
-    e_batch_applied e_batch_tested e_batch_ci_passed e_batch_complete
-  ].freeze unless defined?(BATCH_STATUSES)
-
   case last_status
   when "e_extracting", "e_synthesizing", "e_auditing"
     target = "e_extracting"
@@ -627,7 +627,7 @@ post "/enhance/retry" do
   when "e_planning_batches"
     target = "e_planning_batches"
     dispatch = -> { $pipeline.run_batch_planning(controller) }
-  when *BATCH_STATUSES
+  when *ENHANCE_BATCH_STATUSES
     target = "e_applying"
     dispatch = -> { $pipeline.run_batch_execution(controller) }
   else
@@ -696,8 +696,7 @@ end
 # Get current lock state (active grants, queue depth, active items).
 get "/enhance/locks" do
   content_type :json
-  state = JSON.parse($pipeline.to_json)
-  (state["locks"] || {}).to_json
+  $pipeline.lock_state_json
 end
 
 # ── Shutdown ──────────────────────────────────────────────

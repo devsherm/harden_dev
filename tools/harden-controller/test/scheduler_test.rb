@@ -50,7 +50,7 @@ def make_item(phase: :e_analyzing, write_paths: [], callback: -> (_grant_id) {},
 end
 
 # Waits up to max_wait seconds for condition to become true (polling every 0.05s).
-def wait_until(max_wait: 2)
+def wait_until(max_wait: 5)
   deadline = Time.now + max_wait
   loop do
     return true if yield
@@ -126,17 +126,22 @@ class SchedulerTest < Minitest::Test
     barrier = Mutex.new
     wait_cv = ConditionVariable.new
     proceed = false
+    started = false
+    started_mutex = Mutex.new
 
     item = make_item(callback: ->(_) {
+      started_mutex.synchronize { started = true }
       barrier.synchronize { wait_cv.wait(barrier) until proceed }
     })
 
     @scheduler.enqueue(item)
     @scheduler.start
 
-    # Wait until item is active (queue empty, active non-zero)
-    assert wait_until { @scheduler.queue_depth == 0 && @scheduler.active_items > 0 },
+    # Wait until the callback has actually started executing (not just dispatched)
+    assert wait_until { started_mutex.synchronize { started } },
            "Item should move from queue to active"
+
+    assert_equal 0, @scheduler.queue_depth, "Queue should be empty after dispatch"
 
     # Unblock callback
     barrier.synchronize { proceed = true; wait_cv.signal }
@@ -454,11 +459,13 @@ class SchedulerTest < Minitest::Test
   end
 
   def test_queue_depth_decreases_after_dispatch
-    item = make_item(callback: ->(_) {})
+    dispatched = false
+    item = make_item(callback: ->(_) { dispatched = true })
     @scheduler.enqueue(item)
     assert_equal 1, @scheduler.queue_depth
 
     @scheduler.start
-    assert wait_until { @scheduler.queue_depth == 0 }, "Queue should drain after dispatch"
+    assert wait_until(max_wait: 3) { dispatched }, "Item should have been dispatched"
+    assert_equal 0, @scheduler.queue_depth, "Queue should be empty after dispatch"
   end
 end

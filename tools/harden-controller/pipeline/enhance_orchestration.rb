@@ -50,7 +50,7 @@ class Pipeline
         parsed = parse_json_response(result)
 
         # Write analysis.json to .enhance/ sidecar
-        write_enhance_sidecar(source_path, "analysis.json", JSON.pretty_generate(parsed) + "\n")
+        write_enhance_sidecar(source_path, "analysis.json", JSON.pretty_generate(parsed))
 
         # Build research topics array from parsed response
         raw_topics = parsed["research_topics"] || []
@@ -216,7 +216,8 @@ class Pipeline
 
       # Use raw Thread.new (not safe_thread) for per-topic recovery.
       # safe_thread would set the whole workflow to error on any exception.
-      Thread.new do
+      # Tracked in @research_threads so shutdown/reset! can join them.
+      t = Thread.new do
         begin
           result = api_call(prompt)
           @mutex.synchronize do
@@ -245,6 +246,10 @@ class Pipeline
           end
           write_research_status(src, name)
         end
+      end
+      @mutex.synchronize do
+        @research_threads.reject! { |rt| !rt.alive? }
+        @research_threads << t
       end
 
       nil
@@ -279,7 +284,7 @@ class Pipeline
         wf ? wf[:research_topics].dup : []
       end
       statuses = topics.map { |t| { prompt: t[:prompt], status: t[:status] } }
-      write_enhance_sidecar(source_path, "research_status.json", JSON.pretty_generate(statuses) + "\n")
+      write_enhance_sidecar(source_path, "research_status.json", JSON.pretty_generate(statuses))
     rescue => e
       @mutex.synchronize { add_error("Failed to write research_status.json for #{name}: #{e.message}") }
     end
@@ -317,7 +322,7 @@ class Pipeline
       parsed = parse_json_response(result)
 
       # Write extract.json to .enhance/ sidecar
-      write_enhance_sidecar(source_path, "extract.json", JSON.pretty_generate(parsed) + "\n")
+      write_enhance_sidecar(source_path, "extract.json", JSON.pretty_generate(parsed))
 
       @mutex.synchronize do
         @prompt_store[name] ||= {}
@@ -356,7 +361,7 @@ class Pipeline
       parsed = parse_json_response(result)
 
       # Write synthesize.json to .enhance/ sidecar
-      write_enhance_sidecar(source_path, "synthesize.json", JSON.pretty_generate(parsed) + "\n")
+      write_enhance_sidecar(source_path, "synthesize.json", JSON.pretty_generate(parsed))
 
       @mutex.synchronize do
         @prompt_store[name] ||= {}
@@ -399,7 +404,7 @@ class Pipeline
       parsed = parse_json_response(result)
 
       # Write audit.json to .enhance/ sidecar
-      write_enhance_sidecar(source_path, "audit.json", JSON.pretty_generate(parsed) + "\n")
+      write_enhance_sidecar(source_path, "audit.json", JSON.pretty_generate(parsed))
 
       @mutex.synchronize do
         @prompt_store[name] ||= {}
@@ -548,7 +553,7 @@ class Pipeline
       end
 
       # Write decisions.json to enhance sidecar
-      write_enhance_sidecar(source_path, "decisions.json", JSON.pretty_generate(decisions) + "\n")
+      write_enhance_sidecar(source_path, "decisions.json", JSON.pretty_generate(decisions))
 
       # Persist DEFER items to decisions/deferred.json (merging with existing)
       persist_decisions_file(source_path, "deferred.json", deferred_entries)
@@ -605,7 +610,7 @@ class Pipeline
       parsed = parse_json_response(result)
 
       # Write batches.json to .enhance/ sidecar
-      write_enhance_sidecar(source_path, "batches.json", JSON.pretty_generate(parsed) + "\n")
+      write_enhance_sidecar(source_path, "batches.json", JSON.pretty_generate(parsed))
 
       @mutex.synchronize do
         wf = @state[:workflows][name]
@@ -901,7 +906,7 @@ class Pipeline
       new_entries.each { |e| existing_by_id[e["id"]] = e }
       merged = existing_by_id.values
 
-      write_enhance_sidecar(source_path, File.join("decisions", filename), JSON.pretty_generate(merged) + "\n")
+      write_enhance_sidecar(source_path, File.join("decisions", filename), JSON.pretty_generate(merged))
     rescue => e
       @mutex.synchronize { add_error("Failed to write decisions/#{filename} for source: #{e.message}") }
     end

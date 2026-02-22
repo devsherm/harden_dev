@@ -163,12 +163,13 @@ class LockManager
     @grants.values.select(&:active?)
   end
 
-  # Release all expired grants.
+  # Release expired grants and prune all released grants to prevent unbounded growth.
   def release_expired_grants
     @mutex.synchronize do
       @grants.each_value do |grant|
         grant.released = true if !grant.released && grant.expires_at < Time.now
       end
+      @grants.delete_if { |_, grant| grant.released }
     end
   end
 

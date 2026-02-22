@@ -80,7 +80,7 @@ class ResearchTest < OrchestrationTestCase
     slug = topic_slug(TOPICS[0])
     md_path = enhance_sidecar_path(File.join("research", "#{slug}.md"))
     assert File.exist?(md_path), "Expected research MD file at #{md_path}"
-    assert_equal "Research content here", File.read(md_path)
+    assert_equal "Research content here\n", File.read(md_path)
   end
 
   # ── reject_research_topic ──────────────────────────────────
@@ -270,7 +270,7 @@ class ResearchTest < OrchestrationTestCase
     slug = topic_slug(TOPICS[0])
     md_path = enhance_sidecar_path(File.join("research", "#{slug}.md"))
     assert File.exist?(md_path), "Expected research MD file to be written on API success"
-    assert_equal "Research findings from API", File.read(md_path)
+    assert_equal "Research findings from API\n", File.read(md_path)
   end
 
   def test_api_research_writes_status_json_on_success
