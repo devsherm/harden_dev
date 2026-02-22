@@ -22,6 +22,9 @@ set :run, false
 
 set :sessions, same_site: :strict, secure: (ENV["RACK_ENV"] == "production"), httponly: true
 set :session_secret, ENV.fetch("SESSION_SECRET") { SecureRandom.hex(64) }
+# CSRF is handled by X-Requested-With header check; disable Rack::Protection::HttpOrigin
+# which conflicts with same-origin form POST to /auth (drops the session on login).
+set :protection, except: :http_origin
 # Host auth is handled by passcode; allow any host (ngrok, LAN, rack-test)
 set :host_authorization, permitted_hosts: []
 
