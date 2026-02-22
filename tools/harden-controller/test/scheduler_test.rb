@@ -178,17 +178,8 @@ class SchedulerTest < Minitest::Test
     @scheduler.enqueue(applying)
     @scheduler.start
 
-    # Now allow slot — but only enough time for one dispatch cycle at a time
-    # Use a counter to allow one item at a time
-    dispatch_count = 0
-    @slot_available_fn = -> {
-      count = order_mutex.synchronize { dispatch_count }
-      count < 1
-    }
-    @scheduler.instance_variable_set(:@slot_available_fn, @slot_available_fn)
     @slot_available = true
 
-    # Allow dispatch to proceed
     assert wait_until(max_wait: 3) { order_mutex.synchronize { dispatch_order.length >= 1 } },
            "At least one item should have dispatched"
 
@@ -214,12 +205,6 @@ class SchedulerTest < Minitest::Test
     @scheduler.enqueue(extracting)
     @scheduler.start
 
-    dispatch_count = 0
-    @slot_available_fn = -> {
-      count = order_mutex.synchronize { dispatch_count }
-      count < 1
-    }
-    @scheduler.instance_variable_set(:@slot_available_fn, @slot_available_fn)
     @slot_available = true
 
     assert wait_until(max_wait: 3) { order_mutex.synchronize { dispatch_order.length >= 1 } },
@@ -246,12 +231,6 @@ class SchedulerTest < Minitest::Test
     @scheduler.enqueue(applying)
     @scheduler.start
 
-    dispatch_count = 0
-    @slot_available_fn = -> {
-      count = order_mutex.synchronize { dispatch_count }
-      count < 1
-    }
-    @scheduler.instance_variable_set(:@slot_available_fn, @slot_available_fn)
     @slot_available = true
 
     assert wait_until(max_wait: 3) { order_mutex.synchronize { dispatch_order.length >= 1 } },
