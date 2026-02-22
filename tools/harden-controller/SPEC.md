@@ -191,7 +191,9 @@ ACTIVE_STATUSES = [
   # enhance
   "e_analyzing", "e_extracting", "e_synthesizing",
   "e_auditing", "e_planning_batches", "e_applying", "e_testing",
-  "e_fixing_tests", "e_ci_checking", "e_fixing_ci", "e_verifying"
+  "e_fixing_tests", "e_ci_checking", "e_fixing_ci", "e_verifying",
+  # enhance batch gate statuses (prevent double-starts during batch transitions)
+  "e_batch_applied", "e_batch_tested", "e_batch_ci_passed", "e_batch_complete"
 ]
 ```
 
@@ -301,8 +303,8 @@ Manages the work queue and dispatch loop for enhance mode phases. Only used when
 **Methods:**
 
 ```ruby
-# Add a work item to the queue.
-enqueue(workflow:, phase:, lock_request:, &callback)
+# Add a WorkItem to the queue.
+enqueue(work_item) -> WorkItem
 
 # Start the dispatch loop (runs in its own thread).
 start
@@ -314,21 +316,22 @@ stop
 queue_depth -> Integer
 
 # Active work items (for UI).
-active_items -> [WorkItem]
+active_work_items -> [WorkItem]
 ```
 
 **WorkItem fields:**
 
 | Field | Type | Description |
 |---|---|---|
-| `id` | String | Unique identifier |
+| `id` | String | Unique identifier (UUID) |
 | `workflow` | String | Controller name (phases E0-E6) or batch identifier (phases E7-E10) |
 | `phase` | Symbol | `:e_analyze`, `:e_extract`, `:e_synthesize`, `:e_audit`, `:e_apply`, etc. |
 | `lock_request` | LockRequest | Write paths needed (empty for read-only phases) |
-| `status` | Symbol | `:queued`, `:dispatched`, `:completed`, `:error` |
+| `status` | Symbol | `:queued`, `:dispatching`, `:active`, `:done` |
 | `queued_at` | Time | When the item entered the queue |
 | `dispatched_at` | Time | When dispatched |
 | `grant_id` | String | The LockGrant id, once dispatched |
+| `callback` | Proc | Called with `grant_id` when dispatched — runs the phase logic |
 
 **LockRequest fields:**
 
@@ -340,27 +343,24 @@ active_items -> [WorkItem]
 
 **Dispatch loop:**
 
+The dispatch loop runs in a background thread (`dispatch_loop`), calling `dispatch_pending` every 0.5 seconds until shutdown completes (shutdown requested + queue and active set both empty).
+
+`dispatch_pending` snapshots the queue sorted by priority, then iterates candidates:
+
+1. Check `slot_available_fn` — break if no Claude slot available.
+2. `attempt_lock(item)` — returns a `LockGrant`, `nil` (no paths needed), `:conflict` (locked by another item, skip to next), or `:removed` (invalid lock request like a directory path, permanently dequeued).
+3. `dispatch_item(item, grant)` — atomically moves item from queue to active set under mutex, then runs `item.callback.call(grant_id)` in a managed thread via `safe_thread_fn`. The `ensure` block releases the lock and marks the item as `:done`.
+
 ```
-loop do
-  break if @shutdown
-
-  @queue.sort_by_priority.each do |item|
-    next unless claude_slot_available?
-    grant = @lock_manager.try_acquire(
-      holder: item.id,
-      write_paths: item.lock_request.write_paths
-    )
-    next unless grant
-
-    item.status = :dispatched
-    item.grant_id = grant.id
-    # For batch write phases (E7-E10), runs the full apply→test→ci→verify
-    # chain in a single thread with the grant held throughout.
-    safe_thread { run_agent(item, grant) }
+dispatch_pending:
+  candidates = @queue.sort_by { [effective_priority(item), item.queued_at] }
+  candidates.each do |item|
+    break unless slot_available_fn.call
+    grant = attempt_lock(item)       # LockGrant | nil | :conflict | :removed
+    next if grant == :conflict
+    next if grant == :removed
+    dispatch_item(item, grant)       # queue→active, safe_thread { callback }
   end
-
-  sleep 0.5
-end
 ```
 
 ### Staging Write Pattern
@@ -399,11 +399,12 @@ Enhance mode routes use the Scheduler for dispatch instead of direct `safe_threa
 post '/enhance/analyze' do
   name = json_body["controller"]
   if $pipeline.scheduler
-    $pipeline.scheduler.enqueue(
+    $pipeline.scheduler.enqueue(WorkItem.new(
       workflow: name,
       phase: :e_analyze,
-      lock_request: LockRequest.new(write_paths: [])
-    )
+      lock_request: LockRequest.new(write_paths: []),
+      callback: ->(_grant_id) { $pipeline.run_enhance_analysis(name) }
+    ))
   else
     safe_thread { $pipeline.run_enhance_analysis(name) }
   end
@@ -411,6 +412,8 @@ end
 ```
 
 Human-gate phases (`e_awaiting_research`, `e_awaiting_decisions`, `e_awaiting_batch_approval`) update state directly on operator action without the Scheduler.
+
+`ENHANCE_BATCH_STATUSES` (defined in `server.rb`) lists all statuses associated with batch execution phases: `e_applying`, `e_testing`, `e_fixing_tests`, `e_ci_checking`, `e_fixing_ci`, `e_verifying`, `e_batch_applied`, `e_batch_tested`, `e_batch_ci_passed`, `e_batch_complete`. Used by `/enhance/retry` to detect that the last failed phase was a batch execution phase and retry from `e_applying` (E7).
 
 ### Frontend
 
@@ -429,7 +432,7 @@ Enhance mode adds UI for: research topic management (API call vs manual paste), 
 | `pipeline/shared_phases.rb` | Shared core orchestration for apply/test/ci/verify used by both modes. Both modes use the staging→copy write pattern (see Staging Write Pattern). Parameterized by mode-specific prompts, state keys, status names, sidecar/staging config, and optional grant_id. |
 | `pipeline/claude_client.rb` | `claude_call` (acquire CLI slot, spawn CLI, release slot), `parse_json_response` (strips markdown fences, extracts JSON from prose), `api_call` (Claude Messages API with web search for research) |
 | `pipeline/process_management.rb` | `safe_thread`, `cancel!`, `cancelled?`, `shutdown`, `spawn_with_timeout`, `run_all_ci_checks` |
-| `pipeline/sidecar.rb` | `sidecar_path`, `ensure_sidecar_dir`, `write_sidecar`, `safe_write`, `derive_test_path`, `default_derive_test_path` |
+| `pipeline/sidecar.rb` | `sidecar_path`, `enhance_sidecar_path`, `write_sidecar`, `write_enhance_sidecar`, `safe_write`, `staging_path`, `copy_from_staging`, `derive_test_path`, `default_derive_test_path` |
 | `pipeline/lock_manager.rb` | `LockManager` class: `try_acquire`, `acquire`, `release`, `check_conflicts`, `active_grants`, grant reaper |
 | `pipeline/scheduler.rb` | `Scheduler` class: `enqueue`, `start`, `stop`, dispatch loop, priority ordering |
 | `prompts.rb` | All `claude -p` prompt templates: hardening (`analyze`, `harden`, `fix_tests`, `fix_ci`, `verify`, `ask`, `explain`) and enhance (`e_analyze`, `research`, `extract`, `synthesize`, `audit`, `batch_plan`, `e_apply`, `e_fix_tests`, `e_fix_ci`, `e_verify`) |
@@ -489,7 +492,7 @@ Enhance mode adds UI for: research topic management (API call vs manual paste), 
 
 - **Process groups for subprocess management**: `spawn_with_timeout` creates subprocesses with `pgroup: true` and kills via `-TERM`/`-KILL` on the process group. This prevents orphaned child processes (e.g., if `claude -p` spawns sub-processes).
 
-- **Prompt store for debugging**: Prompts sent to `claude -p` are stored in `@prompt_store` (keyed by controller name and phase) and exposed via GET `/pipeline/:name/prompts/:phase`. The route validates the phase against `VALID_PROMPT_PHASES` and returns 404 for unrecognized phases. `VALID_PROMPT_PHASES` includes all phases that call `claude -p`: hardening (`analyze`, `harden`, `fix_tests`, `fix_ci`, `verify`) and enhance (`e_analyze`, `e_extract`, `e_synthesize`, `e_audit`, `e_batch_plan`, `e_apply`, `e_fix_tests`, `e_fix_ci`, `e_verify`). Research (E1) is excluded — it uses the Messages API, not `claude -p`. The `to_json` method enriches each workflow entry with a `prompts` key — a hash mapping stored prompt phases to `true`, indicating which phases have stored prompts available. The frontend uses this to render "Copy Prompt" buttons so the operator can reproduce or debug any phase's claude call.
+- **Prompt store for debugging**: Prompts sent to `claude -p` are stored in `@prompt_store` (keyed by controller name and phase) and exposed via GET `/pipeline/:name/prompts/:phase`. The route validates the phase against `VALID_PROMPT_PHASES` and returns 404 for unrecognized phases. `VALID_PROMPT_PHASES` includes all phases that call `claude -p`: hardening (`h_analyze`, `h_harden`, `h_fix_tests`, `h_fix_ci`, `h_verify`) and enhance (`e_analyze`, `e_extract`, `e_synthesize`, `e_audit`, `e_batch_plan`, `e_apply`, `e_fix_tests`, `e_fix_ci`, `e_verify`). Research (E1) is excluded — it uses the Messages API, not `claude -p`. Hardening phases use the `h_` prefix consistent with the universal status prefix convention. The `to_json` method enriches each workflow entry with a `prompts` key — a hash mapping stored prompt phases to `true`, indicating which phases have stored prompts available. The frontend uses this to render "Copy Prompt" buttons so the operator can reproduce or debug any phase's claude call.
 
 - **SSE with change detection**: The `/events` endpoint polls `to_json` every 500ms and sends only when the JSON differs from the last sent value. `to_json` itself is cached for 100ms to avoid redundant serialization under concurrent SSE connections.
 
@@ -635,7 +638,7 @@ All guards operate atomically under `@mutex`. On success, the status is updated 
 | POST | `/enhance/decisions` | Submit enhance item decisions (TODO/DEFER/REJECT) |
 | POST | `/enhance/batches/approve` | Approve batch plan and start execution (requires `e_awaiting_batch_approval`) |
 | POST | `/enhance/batches/replan` | Reject batch plan with notes, triggering re-planning (requires `e_awaiting_batch_approval`) |
-| POST | `/enhance/retry` | Retry from enhance `error` (re-runs the last failed enhance phase) |
+| POST | `/enhance/retry` | Retry from enhance `error` (re-runs the last failed enhance phase based on `last_active_status`) |
 | POST | `/enhance/retry-tests` | Retry batch testing from `e_tests_failed` (re-runs batch from E7) |
 | POST | `/enhance/retry-ci` | Retry batch CI from `e_ci_failed` (re-runs batch from E7) |
 | GET | `/enhance/locks` | Current lock state and queue depth |
@@ -705,7 +708,7 @@ Pipeline.new(
 
   # Internal objects (created automatically; kwargs for test injection only)
   lock_manager: nil,   # default: LockManager.new
-  scheduler: nil       # default: Scheduler.new(lock_manager:, claude_semaphore:)
+  scheduler: nil       # default: Scheduler.new(lock_manager:, slot_available_fn:, safe_thread_fn:)
 )
 ```
 
