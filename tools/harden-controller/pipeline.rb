@@ -115,7 +115,7 @@ class Pipeline
                  api_key: ENV["ANTHROPIC_API_KEY"],
                  lock_manager: nil,
                  scheduler: nil)
-    @rails_root = rails_root
+    @rails_root = File.expand_path(rails_root)
     @sidecar_dir = sidecar_dir
     @allowed_write_paths = allowed_write_paths
     @discovery_glob = discovery_glob
