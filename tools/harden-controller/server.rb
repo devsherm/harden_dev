@@ -20,7 +20,7 @@ set :server, :puma
 set :server_settings, { force_shutdown_after: 3 }
 set :run, false
 
-set :sessions, same_site: :strict, secure: (ENV["RACK_ENV"] != "test"), httponly: true
+set :sessions, same_site: :strict, secure: (ENV["RACK_ENV"] == "production"), httponly: true
 set :session_secret, ENV.fetch("SESSION_SECRET") { SecureRandom.hex(64) }
 # Host auth is handled by passcode; allow any host (ngrok, LAN, rack-test)
 set :host_authorization, permitted_hosts: []
