@@ -55,7 +55,7 @@ class Pipeline
 
     def spawn_with_timeout(*cmd, timeout:, chdir: nil)
       rd, wr = IO.pipe
-      opts = { [ :out, :err ] => wr }
+      opts = { [ :out, :err ] => wr, in: File::NULL }
       opts[:chdir] = chdir if chdir
       pid = Process.spawn(*cmd, **opts, pgroup: true)
       wr.close
