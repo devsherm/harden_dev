@@ -1389,7 +1389,7 @@
       const workflow = pipeline.workflows[name];
       if (!workflow || workflow.status !== 'e_awaiting_decisions') return;
 
-      const items = workflow.ready_items || [];
+      const items = workflow.e_audit?.annotated_items || [];
       const decisions = {};
       items.forEach(item => {
         const def = item.suggested_default || 'TODO';
@@ -1546,7 +1546,7 @@
 
     function renderItemDecisionPanel(workflow) {
       const name = workflow.name;
-      const items = workflow.ready_items || [];
+      const items = workflow.e_audit?.annotated_items || [];
       const loading = loadingActions[name];
 
       // Sort: new (no prior decision) first → deferred → rejected
@@ -1616,7 +1616,7 @@
 
     function renderBatchPlanPanel(workflow) {
       const name = workflow.name;
-      const batches = workflow.batches || [];
+      const batches = workflow.e_batches?.batches || [];
       const loading = loadingActions[name];
 
       return `
@@ -1674,7 +1674,7 @@
     function renderBatchProgressPanel(workflow) {
       const name = workflow.name;
       const status = workflow.status;
-      const batches = workflow.batches || [];
+      const batches = workflow.e_batches?.batches || [];
       const currentBatchId = workflow.current_batch_id;
       const loading = loadingActions[name];
 
@@ -1787,10 +1787,10 @@
       // Analysis summary (always shown when available)
       if (workflow.e_analysis) {
         const a = workflow.e_analysis;
-        if (a.summary) {
+        if (a.intent) {
           parts.push(`
             <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted);">
-              Analysis: ${escapeHtml(a.summary)}
+              Analysis: ${escapeHtml(a.intent)}
             </div>
           `);
         }

@@ -179,7 +179,7 @@ All state lives in `@state` (a Hash), accessed exclusively through `@mutex.synch
 
 Workflow entries contain: `name`, `path`, `full_path`, `mode` (`"hardening"` or `"enhance"`), `status`, `analysis`, `decision`, `hardened`, `test_results`, `ci_results`, `verification`, `error`, `started_at`, `completed_at`, `original_source`.
 
-Enhance mode adds to workflow entries: `e_analysis`, `research_topics` (array of topic objects, each with `prompt`, `status` [`pending`/`researching`/`completed`/`rejected`], and `result`), `possible_items`, `ready_items`, `e_decisions`, `batches`, `current_batch_id` (the batch currently executing, or nil).
+Enhance mode adds to workflow entries: `e_analysis`, `research_topics` (array of topic objects, each with `prompt`, `status` [`pending`/`researching`/`completed`/`rejected`], and `result`), `possible_items`, `e_ready_items`, `e_audit`, `e_decisions`, `e_batches`, `current_batch_id` (the batch currently executing, or nil).
 
 Both modes share a single `status` field per workflow. The `mode` field (`"hardening"` or `"enhance"`) tracks which mode is active. All statuses are prefixed by mode (`h_` or `e_`), making each status globally unique. `ACTIVE_STATUSES` includes all async statuses from both modes:
 

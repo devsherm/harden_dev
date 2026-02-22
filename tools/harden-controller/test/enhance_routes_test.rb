@@ -683,7 +683,7 @@ class EnhanceRoutesTest < Minitest::Test
     assert_equal @ctrl_name, body["controller"]
   end
 
-  def test_retry_tests_transitions_status_to_e_awaiting_batch_approval
+  def test_retry_tests_transitions_status_to_e_applying
     seed_workflow(@ctrl_name,
       status: "e_tests_failed",
       e_batches: { "batches" => [] },
@@ -691,7 +691,7 @@ class EnhanceRoutesTest < Minitest::Test
     stub_run_batch_execution_noreturn
 
     xhr_post_json "/enhance/retry-tests", { "controller" => @ctrl_name }
-    assert_equal "e_awaiting_batch_approval", workflow_status(@ctrl_name)
+    assert_equal "e_applying", workflow_status(@ctrl_name)
   end
 
   def test_retry_tests_uses_scheduler_when_available
@@ -740,7 +740,7 @@ class EnhanceRoutesTest < Minitest::Test
     assert_equal @ctrl_name, body["controller"]
   end
 
-  def test_retry_ci_transitions_status_to_e_awaiting_batch_approval
+  def test_retry_ci_transitions_status_to_e_applying
     seed_workflow(@ctrl_name,
       status: "e_ci_failed",
       e_batches: { "batches" => [] },
@@ -748,7 +748,7 @@ class EnhanceRoutesTest < Minitest::Test
     stub_run_batch_execution_noreturn
 
     xhr_post_json "/enhance/retry-ci", { "controller" => @ctrl_name }
-    assert_equal "e_awaiting_batch_approval", workflow_status(@ctrl_name)
+    assert_equal "e_applying", workflow_status(@ctrl_name)
   end
 
   def test_retry_ci_uses_scheduler_when_available

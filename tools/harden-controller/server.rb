@@ -651,7 +651,7 @@ post "/enhance/retry-tests" do
   controller = body["controller"]
   halt 400, { error: "No controller specified" }.to_json if controller.nil? || controller.empty?
 
-  ok, err = $pipeline.try_transition(controller, guard: "e_tests_failed", to: "e_awaiting_batch_approval")
+  ok, err = $pipeline.try_transition(controller, guard: "e_tests_failed", to: "e_applying")
   halt 409, { error: err }.to_json unless ok
 
   if $pipeline.scheduler
@@ -676,7 +676,7 @@ post "/enhance/retry-ci" do
   controller = body["controller"]
   halt 400, { error: "No controller specified" }.to_json if controller.nil? || controller.empty?
 
-  ok, err = $pipeline.try_transition(controller, guard: "e_ci_failed", to: "e_awaiting_batch_approval")
+  ok, err = $pipeline.try_transition(controller, guard: "e_ci_failed", to: "e_applying")
   halt 409, { error: err }.to_json unless ok
 
   if $pipeline.scheduler

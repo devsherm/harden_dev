@@ -24,7 +24,7 @@ class Pipeline
         end
       end
       @mutex.synchronize do
-        @threads.reject! { |t| !t.alive? }
+        @threads.reject! { |th| !th.alive? }
         @threads << t
       end
       t

@@ -25,7 +25,10 @@ class Pipeline
       path = enhance_sidecar_path(target_path, filename)
       FileUtils.mkdir_p(File.dirname(path))
       real = File.realpath(File.dirname(path))
-      unless @enhance_allowed_write_paths.any? { |p| real.start_with?("#{File.realpath(File.join(@rails_root, p))}/") }
+      unless @enhance_allowed_write_paths.any? { |p|
+        allowed_real = File.realpath(File.join(@rails_root, p)) rescue next
+        real.start_with?("#{allowed_real}/")
+      }
         raise "Enhance sidecar path #{path} escapes allowed directories"
       end
       File.write(path, content.end_with?("\n") ? content : "#{content}\n")
@@ -49,7 +52,10 @@ class Pipeline
         # Enhance mode: validate against enhance_allowed_write_paths and the lock grant
         allowlist = @enhance_allowed_write_paths
         real = File.realpath(File.dirname(path))
-        unless allowlist.any? { |p| real.start_with?("#{File.realpath(File.join(@rails_root, p))}/") }
+        unless allowlist.any? { |p|
+          allowed_real = File.realpath(File.join(@rails_root, p)) rescue next
+          real.start_with?("#{allowed_real}/")
+        }
           raise LockViolationError, "Path #{path} escapes enhance allowed directories"
         end
 
