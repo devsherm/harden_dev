@@ -161,6 +161,7 @@ class Pipeline
             end
 
             copy_from_staging(stg, grant_id: grant_id)
+            FileUtils.rm_rf(stg)
 
             fix_attempts << {
               attempt: i + 1,
@@ -320,6 +321,7 @@ class Pipeline
             end
 
             copy_from_staging(stg, grant_id: grant_id, path_filter: copy_path_filter)
+            FileUtils.rm_rf(stg)
 
             # Re-run tests
             @mutex.synchronize do
@@ -450,6 +452,7 @@ class Pipeline
         parsed = parse_json_response(result)
 
         copy_from_staging(stg, grant_id: grant_id)
+        FileUtils.rm_rf(stg)
 
         sidecar_file_path = File.join(output_dir, sidecar_file)
         content = JSON.pretty_generate(parsed)

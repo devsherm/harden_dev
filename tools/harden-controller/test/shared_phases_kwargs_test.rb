@@ -155,9 +155,9 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
     custom_path = File.join(output_dir, "apply.json")
     assert File.exist?(custom_path), "Expected apply.json in custom sidecar dir"
 
-    # Staging dir was under custom dir
-    assert Dir.exist?(File.join(output_dir, "staging")),
-           "Expected staging dir under custom sidecar dir"
+    # Staging dir was cleaned up after copy
+    refute Dir.exist?(File.join(output_dir, "staging")),
+           "Staging dir should be cleaned up after copy_from_staging"
   end
 
   def test_shared_test_writes_to_sidecar_output_dir
@@ -226,9 +226,9 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
                    sidecar_dir: ".custom",
                    staging_subdir: "custom_staging")
 
-    # Staging directory should have been created under .custom
+    # Staging directory should have been cleaned up after copy
     expected_stg = File.join(File.dirname(@ctrl_path), ".custom", @ctrl_name, "custom_staging")
-    assert Dir.exist?(expected_stg), "Expected staging dir at #{expected_stg}"
+    refute Dir.exist?(expected_stg), "Staging dir should be cleaned up after copy_from_staging"
   end
 
   def test_shared_ci_check_uses_custom_sidecar_dir_for_staging
@@ -251,7 +251,7 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
                    staging_subdir: "custom_staging")
 
     expected_stg = File.join(File.dirname(@ctrl_path), ".custom", @ctrl_name, "custom_staging")
-    assert Dir.exist?(expected_stg), "Expected staging dir at #{expected_stg}"
+    refute Dir.exist?(expected_stg), "Staging dir should be cleaned up after copy_from_staging"
   end
 
   # ── sidecar_output_dir takes precedence over sidecar_dir ────
@@ -277,9 +277,9 @@ class SharedPhasesKwargsTest < OrchestrationTestCase
                    staging_subdir: "staging",
                    sidecar_output_dir: output_dir)
 
-    # Staging under the output_dir, not under .should_not_be_used
-    assert Dir.exist?(File.join(output_dir, "staging")),
-           "Expected staging under sidecar_output_dir"
+    # Staging should be cleaned up after copy
+    refute Dir.exist?(File.join(output_dir, "staging")),
+           "Staging dir should be cleaned up after copy_from_staging"
     refute Dir.exist?(File.join(File.dirname(@ctrl_path), ".should_not_be_used")),
            "sidecar_dir should not have been used when sidecar_output_dir is set"
   end
