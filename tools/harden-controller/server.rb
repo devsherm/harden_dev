@@ -335,7 +335,7 @@ end
 
 # ── SSE Stream ───────────────────────────────────────────────
 
-SSE_TIMEOUT = 1200  # 20 minutes
+SSE_TIMEOUT = 3600  # 60 minutes of inactivity
 # With Puma's default 5 threads, 4 SSE connections consume 80% of capacity.
 # If bumping this limit, also increase Puma's thread count accordingly.
 # Passcode auth limits this to a single operator, so 4 is sufficient.
@@ -358,9 +358,9 @@ get "/events" do
   begin
     stream(:keep_open) do |out|
       last_json = nil
-      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + SSE_TIMEOUT
+      last_activity = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       loop do
-        if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        if Process.clock_gettime(Process::CLOCK_MONOTONIC) - last_activity > SSE_TIMEOUT
           out << "event: timeout\ndata: {}\n\n"
           break
         end
@@ -368,9 +368,10 @@ get "/events" do
         if current_json != last_json
           out << "data: #{current_json}\n\n"
           last_json = current_json
+          last_activity = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         end
         sleep 0.5
-      rescue IOError, Errno::EPIPE, Errno::ECONNRESET
+      rescue IOError, Errno::EPIPE, Errno::ECONNRESET, Puma::ConnectionError
         break
       rescue => e
         $stderr.puts "[SSE] Unexpected error: #{e.class}: #{e.message}"
