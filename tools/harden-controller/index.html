@@ -516,6 +516,10 @@
       z-index: 100;
       animation: fadeout 1.5s forwards;
     }
+    .copy-toast.error {
+      border-color: var(--red);
+      color: var(--red);
+    }
 
     @keyframes fadeout {
       0%, 70% { opacity: 1; }
@@ -954,7 +958,7 @@
           const body = await res.json();
           if (body.error) msg = body.error;
         } catch (_) {}
-        showToast(msg);
+        showToast(msg, 'error');
         throw new Error(msg);
       }
       return res;
@@ -2602,14 +2606,14 @@
       });
     }
 
-    function showToast(msg) {
+    function showToast(msg, type) {
       const existing = document.querySelector('.copy-toast');
       if (existing) existing.remove();
       const el = document.createElement('div');
-      el.className = 'copy-toast';
+      el.className = 'copy-toast' + (type === 'error' ? ' error' : '');
       el.textContent = msg;
       document.body.appendChild(el);
-      setTimeout(() => el.remove(), 1500);
+      setTimeout(() => el.remove(), 2500);
     }
 
     // ── Boot ──────────────────────────────────────────────────

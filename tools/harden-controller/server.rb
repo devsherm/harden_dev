@@ -495,6 +495,13 @@ post "/enhance/analyze" do
   halt 400, { error: "No controller specified" }.to_json if controller.nil? || controller.empty?
 
   ok, err = $pipeline.try_transition(controller, guard: [ "h_complete", "e_enhance_complete" ], to: "e_analyzing")
+  # If no workflow exists but controller has completed hardening on disk, bootstrap one
+  if !ok && err&.include?("No workflow")
+    ctrl_data = $pipeline.find_controller_data(controller)
+    if ctrl_data && ctrl_data[:phases][:verified]
+      ok, err = $pipeline.try_transition(controller, guard: :not_active, to: "e_analyzing")
+    end
+  end
   halt 409, { error: err }.to_json unless ok
 
   if $pipeline.scheduler
