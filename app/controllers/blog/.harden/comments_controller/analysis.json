@@ -5,74 +5,54 @@
     {
       "id": "finding_001",
       "severity": "medium",
-      "category": "other",
+      "category": "info_leak",
       "scope": "controller",
-      "action": "toggle_like",
-      "summary": "Database row lock held during response rendering",
-      "detail": "The `with_lock` block wraps the entire `respond_to` block, including template rendering and redirect generation. The pessimistic lock on the comment row is held far longer than necessary — it should only cover the read-check-update cycle. Under concurrent toggle requests, this creates lock contention on the row and increases the window for lock-wait timeouts, which an attacker could exploit to degrade performance.",
-      "suggested_fix": "Narrow the `with_lock` scope to only the read and update. Compute `new_status` and call `update` inside `with_lock`, then call `respond_to` outside it after the lock is released."
+      "action": "edit, update, destroy",
+      "summary": "Authorization oracle enables comment ID enumeration",
+      "detail": "set_blog_comment uses unscoped Blog::Comment.find, which raises RecordNotFound (404) for missing IDs. The subsequent authorize_comment_owner! returns 403 for existing comments the user doesn't own. This differential response (404 vs 403) lets an attacker enumerate which comment IDs exist in the system by probing sequential IDs.",
+      "suggested_fix": "Return 404 instead of 403 when authorization fails, or scope the find query so unauthorized comments appear nonexistent: Blog::Comment.where(user: current_user).find(params.expect(:id)). For actions that need cross-user access (like toggle_like), use a similar pattern scoped to the post author."
     },
     {
       "id": "finding_002",
       "severity": "medium",
-      "category": "authorization",
-      "scope": "module",
-      "action": "create",
-      "summary": "No access check on target post before creating comment",
-      "detail": "The `create` action finds any `Blog::Post` by ID and attaches a comment to it. There is no verification that the post is in a commentable state (e.g., not locked, archived, or otherwise restricted). Any authenticated user can create comments on any post by submitting an arbitrary `post_id`. If post-level access controls are added later, this becomes an authorization bypass.",
-      "suggested_fix": "Add a guard that validates the target post is eligible for new comments — e.g., a `commentable?` check or a scope like `Blog::Post.commentable.find(...)`. Even if no such state exists today, adding a `commentable` scope now makes the controller resilient to future schema changes."
+      "category": "other",
+      "scope": "controller",
+      "action": "toggle_like",
+      "summary": "Database row lock held during response rendering",
+      "detail": "The with_lock block wraps the entire respond_to block, including template rendering. SELECT FOR UPDATE holds a row-level lock and transaction for the full duration of response generation. If template rendering is slow or the connection stalls, other requests to toggle_like on the same comment will block on the lock, creating contention. Combined with the 10 req/min rate limit, this is limited but still an unnecessary risk.",
+      "suggested_fix": "Restructure to perform the locked read-modify-write outside the respond_to block. Save the result, release the lock, then render: `success = nil; @blog_comment.with_lock { new_status = ...; success = @blog_comment.update(like_status: new_status) }; respond_to do |format| ... end`"
     },
     {
       "id": "finding_003",
       "severity": "low",
       "category": "info_leak",
-      "scope": "controller",
+      "scope": "module",
       "action": "index",
-      "summary": "Public index exposes comments from all posts without scoping",
-      "detail": "The `index` action is the only unauthenticated endpoint and returns comments across all posts. If any concept of post visibility (drafts, unlisted, private) is introduced, comments on those posts would leak through this endpoint. Even today, the unscoped query paired with the `includes(:post, :user)` eager load means the JSON/HTML views could expose post titles and user details for every comment.",
-      "suggested_fix": "Scope the index query through visible/published posts: `Blog::Comment.joins(:post).where(blog_posts: { ... }).includes(:post, :user)`. At minimum, ensure the view templates do not expose sensitive user attributes (email, etc.) from the eager-loaded `:user` association."
+      "summary": "Public index eager-loads user associations without authentication",
+      "detail": "The index action is exempt from require_authentication and eager-loads :user associations. Depending on the jbuilder template or view, this could expose user details (usernames, IDs, or other attributes) to unauthenticated visitors. This is a data exposure risk that depends on the view layer.",
+      "suggested_fix": "Audit the index view/jbuilder template to ensure it only exposes necessary fields (e.g., display name only, not email or ID). Consider whether index truly needs to be public, or whether it should require authentication."
     },
     {
       "id": "finding_004",
       "severity": "low",
-      "category": "info_leak",
+      "category": "other",
       "scope": "controller",
-      "action": null,
-      "summary": "Comment existence enumerable via 403 vs 404 response differentiation",
-      "detail": "The `set_blog_comment` callback runs before `authorize_comment_owner!`. When an unauthorized user requests a valid comment ID they get 403 Forbidden; when they request a non-existent ID they get 404 Not Found. This oracle lets an attacker enumerate valid comment IDs and confirm which comments exist, which could be leveraged for further targeted attacks.",
-      "suggested_fix": "Return a uniform 404 for both not-found and not-authorized cases on `edit`/`update`/`destroy`, or scope the lookup to `current_user.comments.find(...)` so unauthorized records appear nonexistent."
+      "action": "index",
+      "summary": "High offset pagination can degrade database performance",
+      "detail": "The page parameter is clamped to 1-1000 with 25 records per page, allowing offsets up to 24,975. On large tables, high OFFSET values force the database to scan and discard many rows, which degrades query performance. An attacker within the rate limit could repeatedly request page=1000 to cause unnecessary database load.",
+      "suggested_fix": "Lower the page clamp (e.g., 100 instead of 1000), switch to cursor-based pagination (keyset pagination using WHERE id < last_seen_id), or add a total-page cap based on actual record count."
     },
     {
       "id": "finding_005",
       "severity": "low",
-      "category": "other",
-      "scope": "controller",
-      "action": "destroy",
-      "summary": "`destroy!` raises unhandled exception on failure",
-      "detail": "`destroy!` raises `ActiveRecord::RecordNotDestroyed` if a `before_destroy` callback halts the chain or a database constraint prevents deletion. In production this surfaces as a 500 Internal Server Error. While Rails suppresses stack traces in production, the generic 500 adds noise to error monitoring and gives no useful feedback to the user.",
-      "suggested_fix": "Use `destroy` (without bang) and handle the failure case explicitly, returning an appropriate error response with a user-facing message and correct status code."
-    },
-    {
-      "id": "finding_006",
-      "severity": "low",
-      "category": "rate_limiting",
-      "scope": "controller",
-      "action": "index",
-      "summary": "High-offset pagination on unauthenticated endpoint enables resource consumption",
-      "detail": "The page parameter is clamped to 1–1000, allowing offsets up to 24,975. In SQLite, large OFFSET values require scanning and discarding rows sequentially, making high-page requests significantly more expensive than low-page ones. Combined with the 30 req/min rate limit on the unauthenticated `index` endpoint, an attacker can cause disproportionate database load by repeatedly requesting high page numbers.",
-      "suggested_fix": "Switch to cursor-based (keyset) pagination using `created_at`/`id` as the cursor, which has constant-time performance regardless of position. If offset pagination must be retained, lower the page clamp to a realistic ceiling (e.g., 100) or reduce the rate limit for high-page requests."
-    },
-    {
-      "id": "finding_007",
-      "severity": "low",
-      "category": "rate_limiting",
-      "scope": "controller",
-      "action": "edit",
-      "summary": "No rate limit on `new` and `edit` actions",
-      "detail": "The `new` and `edit` actions render forms and are not rate-limited. While both require authentication, `edit` calls `set_blog_comment` which hits the database. An attacker with valid credentials could rapidly request `edit` for many comment IDs to probe comment existence and cause moderate DB load.",
-      "suggested_fix": "Add a rate limit to `new` and `edit`, e.g., `rate_limit to: 30, within: 1.minute, only: %i[new edit]`."
+      "category": "authorization",
+      "scope": "module",
+      "action": "create",
+      "summary": "No post-level comment gating",
+      "detail": "The create action finds any post by ID and builds a comment on it without checking whether the post should accept comments (e.g., locked, archived, or deleted). If the application adds post lifecycle states in the future, comments could be created on posts that should be closed for discussion.",
+      "suggested_fix": "Add a guard in create to verify the post is in a commentable state before building the comment. This could be a model validation (validate :post_is_commentable) or a controller-level check. Even if no such state exists today, the check is cheap and future-proofs the action."
     }
   ],
   "overall_risk": "low",
-  "notes": "This controller is already well-hardened: authentication is enforced on all mutating actions, ownership authorization is in place for edit/update/destroy, toggle_like is scoped to the post author, strong params are tight (only `:body`), rate limits cover all major actions, and pagination is clamped. The findings above are incremental improvements — the most actionable are narrowing the `with_lock` scope in `toggle_like` (finding_001) and unifying the 403/404 response to prevent ID enumeration (finding_004). The remaining items are low-severity defense-in-depth measures."
+  "notes": "This controller is well-hardened overall. Authentication, authorization, rate limiting, strong parameters, and CSRF protection are all in place. The use of params.expect() is correct Rails 8 style. The toggle_like action properly uses pessimistic locking to prevent race conditions, though the lock scope should be narrowed. The main improvement areas are the authorization oracle (medium) and the lock duration in toggle_like (medium). The remaining findings are low-severity defense-in-depth improvements."
 }

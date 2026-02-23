@@ -4,32 +4,32 @@
   "findings_addressed": [
     {
       "finding_id": "finding_001",
-      "addressed": true,
-      "notes": "pagination_offset now uses .clamp(0, 400) capping max offset at 10,000 rows. Comment documents keyset pagination as a future improvement."
+      "addressed": false,
+      "notes": "Rate limit `by:` option was NOT added. The hardened code is identical to the original — all three rate_limit declarations still key on IP only. The medium-severity recommendation to incorporate user identity for authenticated actions (create, update, destroy) was not applied."
     },
     {
       "finding_id": "finding_002",
-      "addressed": true,
-      "notes": "Added rate_limit to: 60, within: 1.minute, only: %i[ index show ] for public read endpoints."
+      "addressed": false,
+      "notes": "No security event logging was added. `authorize_post_owner!` still silently redirects/returns 403 with no Rails.logger call. No ActiveSupport::Notifications subscriber for rate limit events was added."
     },
     {
       "finding_id": "finding_003",
       "addressed": true,
-      "notes": "New sanitized_errors helper replaces .full_messages with generic 'Field is invalid' strings, preventing attribute name and validation rule leakage in JSON responses."
+      "notes": "This was already addressed in the ORIGINAL code before hardening. The controller already splits lookups: `set_blog_post` (with `includes(:user)`) for show/edit, and `set_blog_post_lean` (bare `find`) for update/destroy. The analysis incorrectly described the pre-existing state — no change was needed or made."
     },
     {
       "finding_id": "finding_004",
       "addressed": false,
-      "notes": "Model-level concern (topic inclusion validation) — not addressable in the controller diff. Likely addressed by commit b5991ac which converts topic to a string-backed enum, enforcing a fixed set at the model layer."
+      "notes": "Not addressed, but the analysis itself noted this is acceptable for a blog controller. No change needed."
     },
     {
       "finding_id": "finding_005",
-      "addressed": true,
-      "notes": "Informational finding. The offset cap from finding_001 mitigates the security dimension. Keyset pagination is documented in a code comment as a future consideration for larger datasets."
+      "addressed": false,
+      "notes": "Not addressed, but the analysis itself noted the existing clamp is adequate for blog-scale data. No change needed."
     }
   ],
   "new_issues": [],
   "syntax_valid": true,
-  "recommendation": "accept",
-  "notes": "All controller-scoped findings are correctly addressed with minimal, focused changes. The sanitized_errors helper is clean and correctly uses .uniq to avoid duplicate field names. The read-endpoint rate limit of 60/min is a sensible default that permits normal browsing while throttling automated scraping. Finding 004 (topic validation) is a model-layer concern outside this diff's scope and appears handled by a separate commit."
+  "recommendation": "review",
+  "notes": "The hardened file is byte-for-byte identical to the original. Zero changes were applied. Finding_003 was already resolved in the original code (the analysis was stale). Findings 004 and 005 were explicitly marked acceptable-as-is by the analyst. However, finding_001 (medium severity — add per-user rate limit key for authenticated actions) and finding_002 (low — authorization failure logging) represent genuine improvements that were recommended but not implemented. The controller is already well-structured, but the operator should decide whether to accept as-is or re-run the apply phase to address finding_001 at minimum."
 }

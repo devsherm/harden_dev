@@ -73,6 +73,24 @@ class Blog::PostsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  # === finding_003: lean lookup for update/destroy ===
+  # update and destroy use set_blog_post_lean (no eager-load of :user).
+  # Verify the validation-failure path still renders the edit form correctly.
+
+  test "update validation failure renders edit form without eager-loaded user" do
+    patch blog_post_url(@blog_post), params: { blog_post: { title: "" } }
+    assert_response :unprocessable_entity
+    assert_select "form"
+  end
+
+  test "destroy via lean lookup succeeds for owner" do
+    post_to_delete = blog_posts(:one)
+    assert_difference("Blog::Post.count", -1) do
+      delete blog_post_url(post_to_delete)
+    end
+    assert_redirected_to blog_posts_url
+  end
+
   # === Unauthenticated access redirects to sign-in ===
 
   test "unauthenticated user is redirected from new" do

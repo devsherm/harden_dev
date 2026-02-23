@@ -1,0 +1,31 @@
+{
+  "controller": "posts_controller",
+  "passed": true,
+  "checks": [
+    {
+      "name": "rubocop",
+      "command": "bin/rubocop app/controllers/blog/posts_controller.rb",
+      "passed": true,
+      "output": "Inspecting 1 file\n.\n\n1 file inspected, no offenses detected\n"
+    },
+    {
+      "name": "brakeman",
+      "command": "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error",
+      "passed": true,
+      "output": "\n== Brakeman Report ==\n\nApplication Path: /home/dkelling/dev/claude_projects/harden_dev\nRails Version: 8.1.2\nBrakeman Version: 8.0.2\nScan Date: 2026-02-22 17:13:45 -0600\nDuration: 0.818451228 seconds\nChecks Run: BasicAuth, BasicAuthTimingAttack, CSRFTokenForgeryCVE, ContentTag, CookieSerialization, CreateWith, CrossSiteScripting, DefaultRoutes, Deserialize, DetailedExceptions, DigestDoS, DynamicFinders, EOLRails, EOLRuby, EscapeFunction, Evaluation, Execute, FileAccess, FileDisclosure, FilterSkipping, ForgerySetting, HeaderDoS, I18nXSS, JRubyXML, JSONEncoding, JSONEntityEscape, JSONParsing, LinkTo, LinkToHref, MailTo, MassAssignment, MimeTypeDoS, ModelAttrAccessible, ModelAttributes, ModelSerialize, NestedAttributes, NestedAttributesBypass, NumberToCurrency, PageCachingCVE, Pathname, PermitAttributes, QuoteTableName, Ransack, Redirect, RegexDoS, Render, RenderDoS, RenderInline, RenderRCE, ResponseSplitting, RouteDoS, SQL, SQLCVEs, SSLVerify, SafeBufferManipulation, SanitizeConfigCve, SanitizeMethods, SelectTag, SelectVulnerability, Send, SendFile, SessionManipulation, SessionSettings, SimpleFormat, SingleQuotes, SkipBeforeFilter, SprocketsPathTraversal, StripTags, SymbolDoSCVE, TemplateInjection, TranslateBug, UnsafeReflection, UnsafeReflectionMethods, ValidationRegex, VerbConfusion, WeakRSAKey, WithoutProtection, XMLDoS, YAMLParsing\n\n== Overview ==\n\nControllers: 5\nModels: 6\nTemplates: 15\nErrors: 0\nSecurity Warnings: 0\n\n== Warning Types ==\n\n\nNo warnings found\n\n"
+    },
+    {
+      "name": "bundler-audit",
+      "command": "bin/bundler-audit",
+      "passed": true,
+      "output": "No vulnerabilities found\n"
+    },
+    {
+      "name": "importmap-audit",
+      "command": "bin/importmap audit",
+      "passed": true,
+      "output": "No vulnerable packages found\n"
+    }
+  ],
+  "fix_attempts": []
+}

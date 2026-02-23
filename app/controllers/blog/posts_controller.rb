@@ -1,9 +1,10 @@
 class Blog::PostsController < ApplicationController
   before_action :require_authentication, except: %i[ index show ]
-  before_action :set_blog_post, only: %i[ show edit update destroy ]
+  before_action :set_blog_post, only: %i[ show edit ]
+  before_action :set_blog_post_lean, only: %i[ update destroy ]
   before_action :authorize_post_owner!, only: %i[ edit update destroy ]
 
-  rate_limit to: 60, within: 1.minute, only: %i[ index show ]
+  rate_limit to: 60, within: 1.minute, only: %i[ index show new edit ]
   rate_limit to: 5, within: 1.minute, only: %i[ create update ]
   rate_limit to: 3, within: 1.minute, only: :destroy
 
@@ -71,9 +72,14 @@ class Blog::PostsController < ApplicationController
   end
 
   private
-    # Use callbacks to share common setup or constraints between actions.
+    # Eager-load :user for actions that render user information.
     def set_blog_post
       @blog_post = Blog::Post.includes(:user).find(params.expect(:id))
+    end
+
+    # Lean lookup for write actions that only need user_id for authorization.
+    def set_blog_post_lean
+      @blog_post = Blog::Post.find(params.expect(:id))
     end
 
     # Verify the current user owns the post before allowing mutations.

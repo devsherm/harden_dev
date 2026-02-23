@@ -4,45 +4,55 @@
   "findings": [
     {
       "id": "finding_001",
-      "severity": "low",
+      "severity": "medium",
       "category": "rate_limiting",
-      "scope": "controller",
-      "action": "new",
-      "summary": "new and edit actions missing rate limits",
-      "detail": "The `new` and `edit` form-rendering actions are excluded from all three `rate_limit` declarations. While they sit behind `require_authentication` and are lightweight (no DB writes), an attacker with a valid session can hit them without throttling. On an app with expensive view rendering or before_action chains this becomes a resource-exhaustion vector.",
-      "suggested_fix": "Add a rate_limit covering new and edit, e.g. `rate_limit to: 30, within: 1.minute, only: %i[ new edit ]`. A generous limit is fine since these are read-only form renders."
+      "scope": "app",
+      "action": null,
+      "summary": "Rate limiting is IP-only; no per-user identity for authenticated actions",
+      "detail": "Rails 8 `rate_limit` defaults to keying on `request.remote_ip`. For authenticated write actions (create, update, destroy), this means: (1) an attacker with access to multiple IPs (botnets, rotating proxies) bypasses the limit entirely, and (2) all users behind a shared NAT/corporate proxy share a single bucket, allowing an attacker on the same network to exhaust the limit for legitimate users. Since these actions already require authentication, the user's identity is available and should be incorporated into the rate limit key.",
+      "suggested_fix": "Add a `by:` option to the authenticated rate limits that combines IP and user identity, e.g. `rate_limit to: 5, within: 1.minute, only: %i[ create update ], by: -> { \"#{request.remote_ip}-#{Current.user&.id}\" }`. Keep the public endpoints (index, show) as IP-only since there is no user identity available."
     },
     {
       "id": "finding_002",
       "severity": "low",
       "category": "other",
-      "scope": "module",
-      "action": "show",
-      "summary": "show action may N+1 on comments and their authors",
-      "detail": "set_blog_post eager-loads :user but not :comments (or comments' :user). If the show view renders a comment list with author names, each comment triggers a separate query. An attacker who creates many comments on a single post can amplify server load per request. The existing rate_limit on show (60/min) bounds this somewhat but does not eliminate it.",
-      "suggested_fix": "Eager-load the comments association in set_blog_post for the show action: `Blog::Post.includes(:user, comments: :user).find(...)`, or add a separate before_action for show that augments the preload. Only include what the view actually renders."
+      "scope": "controller",
+      "action": null,
+      "summary": "No security event logging for authorization failures or rate limit hits",
+      "detail": "The `authorize_post_owner!` callback silently redirects or returns 403 when an unauthorized user attempts to modify a post they don't own. No log entry is created. This makes it difficult to detect enumeration attempts (an attacker iterating over post IDs to find ones they can tamper with) or privilege escalation probes. Similarly, rate limit rejections are not logged with contextual information (which user, which action, which IP).",
+      "suggested_fix": "Add `Rails.logger.warn` calls in `authorize_post_owner!` on failure, including `current_user.id`, `@blog_post.id`, and `request.remote_ip`. For rate limiting, consider an `ActiveSupport::Notifications` subscriber on `rack.attack` or `rate_limit.action_controller` events if available, or add a custom `rescue_from` for `RateLimitExceeded` that logs before re-raising."
     },
     {
       "id": "finding_003",
       "severity": "low",
       "category": "other",
-      "scope": "module",
-      "action": "destroy",
-      "summary": "destroy may raise unhandled ActiveRecord::InvalidForeignKey",
-      "detail": "The schema defines a foreign key from blog_comments to blog_posts. If the Blog::Post model does not declare `dependent: :destroy` (or :nullify / :delete_all) on the comments association, calling `@blog_post.destroy` on a post with comments raises `ActiveRecord::InvalidForeignKey` — an exception, not a false return. The `if/else` guard in the destroy action would never reach its else branch; instead Rails' default exception handler responds with a 500 and may leak schema details in non-production environments.",
-      "suggested_fix": "Ensure `Blog::Post` declares `has_many :comments, dependent: :destroy` (or the appropriate strategy). Alternatively, add a `rescue ActiveRecord::InvalidForeignKey` block in the destroy action that renders a user-friendly error. Verify the model association first — if dependent is already set, this finding is moot."
+      "scope": "controller",
+      "action": "show",
+      "summary": "Eager-loaded `:user` in `set_blog_post` is unnecessary for write actions",
+      "detail": "`set_blog_post` uses `Blog::Post.includes(:user).find(...)` for all four actions (show, edit, update, destroy). The `:user` association is useful for display (show/edit) but is unnecessary for update and destroy, where the user object is never rendered. Loading it anyway means extra SQL joins and user data held in memory for actions that only need `user_id` (which is already on the posts table) for the authorization check. This is a minor efficiency issue, not a direct vulnerability, but unnecessary data loading increases the surface area if an ORM-level information leak were introduced later.",
+      "suggested_fix": "Split into two callbacks: one with `includes(:user)` for `show` and `edit`, and a lean `Blog::Post.find(params.expect(:id))` for `update` and `destroy`. Alternatively, keep the single callback and accept the minor overhead — this is low priority."
     },
     {
       "id": "finding_004",
       "severity": "low",
+      "category": "info_leak",
+      "scope": "controller",
+      "action": null,
+      "summary": "JSON error responses reveal model attribute names via `sanitized_errors`",
+      "detail": "The `sanitized_errors` method humanizes attribute names, producing messages like `\"Title is invalid\"`, `\"Body is invalid\"`, `\"Topic is invalid\"`. While this is significantly better than exposing raw validation messages (which could reveal validation rules, DB constraints, or internal attribute names), it still confirms which attributes exist on the model. For a public blog this is very low risk since the form already exposes these fields, but for controllers protecting more sensitive models, this pattern could aid reconnaissance.",
+      "suggested_fix": "This is acceptable for a blog. For higher-sensitivity controllers, consider returning a single generic message like `\"Validation failed\"` with a 422 status, or map attributes to externally-documented field names rather than using `humanize` directly on internal attribute names."
+    },
+    {
+      "id": "finding_005",
+      "severity": "low",
       "category": "other",
       "scope": "controller",
       "action": "index",
-      "summary": "Offset pagination allows moderately expensive deep-page queries",
-      "detail": "pagination_offset clamps to 400 pages (offset 10,000), which is a good mitigation. However, on large tables SQLite (and most RDBMS) still perform a sequential scan for high offsets. The code's own comment acknowledges this and suggests keyset pagination. At 60 requests/minute with offset 10,000, this is a bounded but non-trivial load amplifier.",
-      "suggested_fix": "Consider switching to keyset (cursor-based) pagination using `WHERE created_at < :cursor ORDER BY created_at DESC LIMIT 25`, which performs in constant time regardless of page depth. This is an enhancement, not urgent — the current clamp provides adequate protection for moderate table sizes."
+      "summary": "OFFSET-based pagination is vulnerable to page-drift and performance degradation at depth",
+      "detail": "The `pagination_offset` method clamps to 400 pages (offset 10,000), which is a good safeguard against unbounded OFFSET DoS. However, OFFSET pagination still has two issues: (1) performance degrades linearly with page depth even within the 0–10,000 range as the DB must scan and discard `offset` rows, and (2) concurrent inserts/deletes cause page drift (duplicate or skipped posts across pages). The existing comment already notes keyset pagination as an improvement. This is a defense-in-depth observation — the clamp makes the worst case bounded and acceptable for a blog.",
+      "suggested_fix": "The current clamp is adequate for a blog-scale dataset. If the table grows significantly, switch to keyset/cursor pagination: `WHERE created_at < :cursor ORDER BY created_at DESC LIMIT 25`, which performs in constant time regardless of page depth and eliminates drift."
     }
   ],
   "overall_risk": "low",
-  "notes": "This controller is already well-hardened. It implements authentication gating, ownership authorization, strict strong parameters (Rails 8 params.expect), rate limiting on all mutation actions, sanitized error output, and clamped pagination. The remaining findings are low-severity defense-in-depth improvements rather than exploitable vulnerabilities. The biggest variable is finding_003 (FK handling on destroy), which depends on the model's `dependent` declaration — if that is already set, the finding is not applicable."
+  "notes": "This controller is well-hardened. It correctly applies authentication and authorization via before_actions, uses Rails 8 `params.expect()` for strong parameters, has tiered rate limiting across all actions, scopes the current user on create rather than trusting params, sanitizes error output, and clamps pagination depth. The `authorize_post_owner!` callback properly halts the request chain via `respond_to` (which calls render/redirect, setting `performed?` and preventing the action from executing). The remaining findings are incremental improvements rather than vulnerabilities."
 }
