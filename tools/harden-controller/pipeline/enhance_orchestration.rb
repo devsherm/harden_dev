@@ -530,6 +530,7 @@ class Pipeline
           "id" => item_id,
           "title" => item["title"],
           "description" => item["description"],
+          "scope" => item["scope"],
           "decision" => decision_value.to_s.upcase,
           "notes" => nil,
           "timestamp" => now

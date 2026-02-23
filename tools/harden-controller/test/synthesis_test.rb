@@ -18,7 +18,7 @@ class SynthesisTest < OrchestrationTestCase
     "intent" => "Manages CRUD operations for blog posts",
     "architecture_notes" => "Standard scaffold controller",
     "improvement_areas" => [
-      { "area" => "performance", "description" => "N+1 queries on index action" }
+      { "area" => "performance", "description" => "N+1 queries on index action", "scope" => "controller" }
     ],
     "research_topics" => [
       "Rails N+1 prevention patterns for index actions"
@@ -31,6 +31,7 @@ class SynthesisTest < OrchestrationTestCase
         "id" => "item_001",
         "title" => "Add eager loading to index action",
         "description" => "Use includes(:comments) to prevent N+1 queries",
+        "scope" => "controller",
         "source" => "Research on N+1 prevention",
         "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       },
@@ -38,6 +39,7 @@ class SynthesisTest < OrchestrationTestCase
         "id" => "item_002",
         "title" => "Extract query to named scope",
         "description" => "Move Post.all to a published scope on the model",
+        "scope" => "module",
         "source" => "Research on ActiveRecord scopes",
         "files_likely_affected" => [
           "app/controllers/blog/posts_controller.rb",
@@ -48,6 +50,7 @@ class SynthesisTest < OrchestrationTestCase
         "id" => "item_003",
         "title" => "Already implemented caching",
         "description" => "Add fragment caching — already done",
+        "scope" => "controller",
         "source" => "Analysis",
         "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       }
@@ -60,6 +63,7 @@ class SynthesisTest < OrchestrationTestCase
         "id" => "item_001",
         "title" => "Add eager loading to index action",
         "description" => "Use includes(:comments) to prevent N+1 queries",
+        "scope" => "controller",
         "impact" => "high",
         "effort" => "low",
         "rationale" => "High impact because it eliminates N+1, low effort as it's a one-liner",
@@ -69,6 +73,7 @@ class SynthesisTest < OrchestrationTestCase
         "id" => "item_002",
         "title" => "Extract query to named scope",
         "description" => "Move Post.all to a published scope on the model",
+        "scope" => "module",
         "impact" => "medium",
         "effort" => "medium",
         "rationale" => "Improves maintainability but requires model changes",

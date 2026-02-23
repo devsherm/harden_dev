@@ -5,34 +5,42 @@
   "improvement_areas": [
     {
       "area": "view-layer query leakage",
+      "scope": "module",
       "description": "The show view executes `@blog_post.comments.includes(:user).order(:created_at)` directly in the template rather than loading comments in the controller. This moves query logic into the view layer, making it harder to test, cache, or optimize independently. The controller should eager-load comments and expose them as an instance variable."
     },
     {
       "area": "authorization visibility in views",
+      "scope": "module",
       "description": "The show view renders Edit and Delete buttons unconditionally for all visitors. Unauthenticated users or non-owners see controls that will fail on click (redirect with 'not authorized' or 302 to login). These should be conditionally rendered based on ownership to avoid confusing UX and unnecessary server round-trips."
     },
     {
       "area": "pagination UX",
+      "scope": "app",
       "description": "The index view has no pagination controls — no next/previous links, no page indicator. The controller supports `?page=N` via `pagination_offset` but users have no way to discover or navigate pages. The JSON index response also lacks pagination metadata (total count, current page, next/previous URLs), making API consumption difficult."
     },
     {
       "area": "HTTP caching",
+      "scope": "app",
       "description": "No conditional GET support (stale?/fresh_when) on show or index. For a read-heavy blog, ETags or last-modified headers would reduce server load and improve perceived performance for repeat visitors, especially for the show action where content changes infrequently."
     },
     {
       "area": "rate limiting granularity",
+      "scope": "app",
       "description": "All rate limits key on IP only (Rails 8 default). Authenticated write actions (create, update, destroy) should additionally key on user identity to prevent a single authenticated user from exhausting the limit for an entire shared IP (office, VPN, campus network). This was flagged as medium severity in the verification report but not addressed."
     },
     {
       "area": "authorization failure observability",
+      "scope": "app",
       "description": "The `authorize_post_owner!` method silently redirects or returns 403 with no server-side logging. Authorization failures are valuable security signals — repeated failures from the same user or IP could indicate enumeration or unauthorized access attempts. A simple `Rails.logger.warn` or `ActiveSupport::Notifications.instrument` call would enable monitoring."
     },
     {
       "area": "show action N+1 potential",
+      "scope": "module",
       "description": "The show action eager-loads `:user` for the post but delegates comment loading to the view. If the view's `includes(:user)` were accidentally removed or the template changed, an N+1 query on comment authors would silently appear. Moving this to the controller makes the query explicit and testable."
     },
     {
       "area": "optimistic locking",
+      "scope": "app",
       "description": "No protection against concurrent edits. If two users edit the same post simultaneously, the last save wins silently. Adding a `lock_version` column and passing it through the form would detect conflicts and let the user resolve them rather than losing changes."
     }
   ],

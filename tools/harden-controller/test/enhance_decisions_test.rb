@@ -19,6 +19,7 @@ class EnhanceDecisionsTest < OrchestrationTestCase
         "id" => "item_001",
         "title" => "Add eager loading to index action",
         "description" => "Use includes(:comments) to prevent N+1 queries",
+        "scope" => "controller",
         "impact" => "high",
         "effort" => "low",
         "suggested_default" => "TODO",
@@ -29,6 +30,7 @@ class EnhanceDecisionsTest < OrchestrationTestCase
         "id" => "item_002",
         "title" => "Extract query to named scope",
         "description" => "Move Post.all to a published scope on the model",
+        "scope" => "module",
         "impact" => "medium",
         "effort" => "medium",
         "suggested_default" => "TODO",
@@ -39,6 +41,7 @@ class EnhanceDecisionsTest < OrchestrationTestCase
         "id" => "item_003",
         "title" => "Low priority item",
         "description" => "A low priority enhancement",
+        "scope" => "app",
         "impact" => "low",
         "effort" => "high",
         "suggested_default" => "DEFER",
@@ -49,6 +52,7 @@ class EnhanceDecisionsTest < OrchestrationTestCase
         "id" => "item_004",
         "title" => "Inapplicable item",
         "description" => "Not relevant to our stack",
+        "scope" => "app",
         "impact" => "low",
         "effort" => "high",
         "suggested_default" => "REJECT",
@@ -332,5 +336,25 @@ class EnhanceDecisionsTest < OrchestrationTestCase
     item = rejected.find { |e| e["id"] == "item_004" }
     refute_nil item["timestamp"], "Rejected entry must have a timestamp"
     assert_match(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/, item["timestamp"])
+  end
+
+  # ── Scope persistence ──────────────────────────────────
+
+  def test_deferred_entry_retains_scope
+    @pipeline.submit_enhance_decisions(@ctrl_name, DECISIONS_TODO_DEFER_REJECT)
+
+    deferred = read_enhance_sidecar(File.join("decisions", "deferred.json"))
+    item = deferred.find { |e| e["id"] == "item_003" }
+    assert_equal "app", item["scope"],
+                 "Deferred entry must retain scope from audit item"
+  end
+
+  def test_rejected_entry_retains_scope
+    @pipeline.submit_enhance_decisions(@ctrl_name, DECISIONS_TODO_DEFER_REJECT)
+
+    rejected = read_enhance_sidecar(File.join("decisions", "rejected.json"))
+    item = rejected.find { |e| e["id"] == "item_004" }
+    assert_equal "app", item["scope"],
+                 "Rejected entry must retain scope from audit item"
   end
 end

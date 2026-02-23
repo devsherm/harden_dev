@@ -18,7 +18,7 @@ class ExtractionTest < OrchestrationTestCase
     "intent" => "Manages CRUD operations for blog posts",
     "architecture_notes" => "Standard scaffold controller",
     "improvement_areas" => [
-      { "area" => "performance", "description" => "N+1 queries on index action" }
+      { "area" => "performance", "description" => "N+1 queries on index action", "scope" => "controller" }
     ],
     "research_topics" => [
       "Rails N+1 prevention patterns for index actions",
@@ -37,6 +37,7 @@ class ExtractionTest < OrchestrationTestCase
         "id" => "item_001",
         "title" => "Add eager loading to index action",
         "description" => "Use includes(:comments) to prevent N+1 queries",
+        "scope" => "controller",
         "source" => "Research on N+1 prevention",
         "files_likely_affected" => [ "app/controllers/blog/posts_controller.rb" ]
       },
@@ -44,6 +45,7 @@ class ExtractionTest < OrchestrationTestCase
         "id" => "item_002",
         "title" => "Extract query to named scope",
         "description" => "Move Post.all to a published scope on the model",
+        "scope" => "module",
         "source" => "Research on ActiveRecord scopes",
         "files_likely_affected" => [
           "app/controllers/blog/posts_controller.rb",

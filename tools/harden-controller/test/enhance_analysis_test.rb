@@ -18,8 +18,8 @@ class EnhanceAnalysisTest < OrchestrationTestCase
       "intent" => "Manages CRUD operations for blog posts",
       "architecture_notes" => "Standard scaffold controller with no service objects",
       "improvement_areas" => [
-        { "area" => "performance", "description" => "N+1 queries on index action" },
-        { "area" => "maintainability", "description" => "Consider extracting query logic to scope" }
+        { "area" => "performance", "description" => "N+1 queries on index action", "scope" => "controller" },
+        { "area" => "maintainability", "description" => "Consider extracting query logic to scope", "scope" => "module" }
       ],
       "research_topics" => [
         "Rails N+1 prevention patterns for index actions",

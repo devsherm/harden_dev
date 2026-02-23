@@ -36,7 +36,7 @@ module Prompts
             "id": "finding_001",
             "severity": "high|medium|low",
             "category": "authorization|validation|params|rate_limiting|csrf|redirect|info_leak|other",
-            "scope": "controller (fix is localized to this file) | module (fix spans namespace — models, views, controllers) | app (requires app-wide changes, e.g. adding an auth system)",
+            "scope": "controller (concern is specific to this controller) | module (concern applies across the namespace) | app (concern is app-wide infrastructure)",
             "action": "action_name or null if controller-wide",
             "summary": "Brief one-line description",
             "detail": "Detailed explanation of the issue",
@@ -358,6 +358,11 @@ module Prompts
       3. Areas that could benefit from improvement (performance, maintainability, UX, testability)
       4. Research topics that would yield actionable improvements — external patterns, library options, best practices
 
+      For each improvement area, classify its scope based on how broadly the concern applies — not where a single fix would go:
+      - `"controller"` — concern is specific to this controller (action logic, params handling, view rendering, controller-level caching)
+      - `"module"` — concern applies across the namespace (model/controller interactions, shared view patterns, cross-file conventions within the module)
+      - `"app"` — concern is app-wide infrastructure (pagination, caching strategy, authentication, observability, migrations, gems)
+
       ## Output Format
 
       Respond with ONLY this JSON (no markdown fences, no preamble):
@@ -369,7 +374,8 @@ module Prompts
         "improvement_areas": [
           {
             "area": "Brief label (e.g., performance, maintainability)",
-            "description": "What could be improved and why"
+            "description": "What could be improved and why",
+            "scope": "controller|module|app"
           }
         ],
         "research_topics": [
@@ -420,6 +426,11 @@ module Prompts
       - Directly applicable to this controller
       - Grounded in the research or analysis findings
 
+      Preserve the scope classification from the analysis improvement_areas. Only change it if the specific item clearly narrows or broadens the concern:
+      - `"controller"` — concern is specific to this controller (action logic, params handling, view rendering, controller-level caching)
+      - `"module"` — concern applies across the namespace (model/controller interactions, shared view patterns, cross-file conventions within the module)
+      - `"app"` — concern is app-wide infrastructure (pagination, caching strategy, authentication, observability, migrations, gems)
+
       ## Output Format
 
       Respond with ONLY this JSON (no markdown fences, no preamble):
@@ -430,6 +441,7 @@ module Prompts
             "id": "item_001",
             "title": "Brief title",
             "description": "Concrete description of the improvement and how to implement it",
+            "scope": "controller|module|app",
             "source": "which research topic or analysis area informed this item",
             "files_likely_affected": ["app/controllers/...", "app/models/..."]
           }
@@ -464,6 +476,7 @@ module Prompts
       1. Determine if it is already implemented or not applicable to this controller — if so, exclude it
       2. For remaining items, rate impact (high/medium/low) and effort (high/medium/low)
       3. Provide a brief rationale for each rating
+      4. Preserve the scope classification from the possible items
 
       ## Output Format
 
@@ -475,6 +488,7 @@ module Prompts
             "id": "item_001",
             "title": "Brief title",
             "description": "Concrete description of the improvement",
+            "scope": "controller|module|app",
             "impact": "high|medium|low",
             "effort": "high|medium|low",
             "rationale": "Why this impact and effort rating",
@@ -519,6 +533,8 @@ module Prompts
       - The operator's notes from that decision (if any)
       - A suggested default for this cycle (DEFER if previously deferred, REJECT if previously rejected, TODO if new)
 
+      Preserve the scope classification from the ready items.
+
       Do NOT filter out items — all READY items must appear in the output. The operator makes the final call.
 
       ## Output Format
@@ -531,6 +547,7 @@ module Prompts
             "id": "item_001",
             "title": "Brief title",
             "description": "Concrete description of the improvement",
+            "scope": "controller|module|app",
             "impact": "high|medium|low",
             "effort": "high|medium|low",
             "rationale": "Impact/effort rationale",
@@ -572,6 +589,7 @@ module Prompts
       - **File overlap**: Items touching the same files should batch together
       - **Dependencies**: Dependent items should be in the same batch or ordered correctly
       - **Risk**: Higher-risk changes first (easier to validate incrementally)
+      - **Scope**: Group items by scope when practical — controller-scoped items are lower risk; app-scoped items may need their own batch
 
       For each batch, declare the specific files that will be modified (`write_targets`). Be specific — list individual files, not directories. For each batch, also include the test file(s) that cover the modified code in `write_targets` — the testing phase will need write access to update them.
 
