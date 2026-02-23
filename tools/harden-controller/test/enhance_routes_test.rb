@@ -791,4 +791,153 @@ class EnhanceRoutesTest < Minitest::Test
     assert_equal 0,  body["queue_depth"]
     assert_equal [],  body["active_items"]
   end
+
+  # ── POST /enhance/resume ──────────────────────────────────────
+
+  def test_resume_returns_400_when_no_controller
+    xhr_post_json "/enhance/resume", {}
+    assert_equal 400, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_includes body["error"], "No controller specified"
+  end
+
+  def test_resume_returns_404_when_controller_not_found
+    xhr_post_json "/enhance/resume", { "controller" => "nonexistent_controller" }
+    assert_equal 404, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_includes body["error"], "Controller not found"
+  end
+
+  def test_resume_returns_409_when_no_enhance_sidecar
+    # Controller exists in discovery but has no enhance_resume_status
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 409, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_includes body["error"], "No enhance sidecar"
+  end
+
+  def test_resume_returns_409_when_active_workflow_running
+    # Set up enhance sidecar on disk
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_awaiting_research")
+    # But also seed an active workflow
+    seed_workflow(@ctrl_name, status: "e_analyzing", mode: "enhance")
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 409, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_includes body["error"], "already"
+  end
+
+  def test_resume_loads_sidecar_for_awaiting_research
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_awaiting_research")
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 200, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_equal "resuming", body["status"]
+    assert_equal @ctrl_name, body["controller"]
+    assert_equal "e_awaiting_research", body["resume_status"]
+    assert_equal "e_awaiting_research", workflow_status(@ctrl_name)
+  end
+
+  def test_resume_loads_sidecar_for_awaiting_decisions
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_awaiting_decisions",
+                          include_decisions: true)
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 200, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_equal "resuming", body["status"]
+    assert_equal "e_awaiting_decisions", body["resume_status"]
+    assert_equal "e_awaiting_decisions", workflow_status(@ctrl_name)
+  end
+
+  def test_resume_loads_sidecar_for_awaiting_batch_approval
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_awaiting_batch_approval",
+                          include_decisions: true, include_batches: true)
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 200, last_response.status
+    body = JSON.parse(last_response.body)
+    assert_equal "e_awaiting_batch_approval", body["resume_status"]
+    assert_equal "e_awaiting_batch_approval", workflow_status(@ctrl_name)
+  end
+
+  def test_resume_dispatches_extraction_for_e_extracting
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_extracting")
+    dispatched = false
+    $pipeline.define_singleton_method(:run_extraction_chain) { |name| dispatched = true }
+
+    # Stub safe_thread to run inline
+    $pipeline.define_singleton_method(:safe_thread) { |workflow_name: nil, &blk| Thread.new(&blk) }
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 200, last_response.status
+    assert_equal "e_extracting", workflow_status(@ctrl_name)
+    sleep 0.1
+    assert dispatched, "run_extraction_chain should be dispatched for e_extracting resume"
+  end
+
+  def test_resume_dispatches_batch_execution_for_e_applying
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_applying",
+                          include_decisions: true, include_batches: true)
+    dispatched = false
+    $pipeline.define_singleton_method(:run_batch_execution) { |name| dispatched = true }
+
+    # Stub safe_thread to run inline
+    $pipeline.define_singleton_method(:safe_thread) { |workflow_name: nil, &blk| Thread.new(&blk) }
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 200, last_response.status
+    assert_equal "e_applying", workflow_status(@ctrl_name)
+    sleep 0.1
+    assert dispatched, "run_batch_execution should be dispatched for e_applying resume"
+  end
+
+  def test_resume_sets_mode_to_enhance
+    setup_enhance_sidecar(@ctrl_name, resume_status: "e_awaiting_research")
+
+    xhr_post_json "/enhance/resume", { "controller" => @ctrl_name }
+    assert_equal 200, last_response.status
+
+    mode = $pipeline.instance_variable_get(:@mutex).synchronize do
+      $pipeline.instance_variable_get(:@state)[:workflows][@ctrl_name]&.[](:mode)
+    end
+    assert_equal "enhance", mode
+  end
+
+  private
+
+  def setup_enhance_sidecar(name, resume_status:, include_decisions: false, include_batches: false)
+    full_path = File.join(@tmpdir, "app", "controllers", "blog", "#{name}.rb")
+    enhance_dir = File.join(File.dirname(full_path), ".enhance", name)
+    FileUtils.mkdir_p(enhance_dir)
+
+    # Always write analysis.json
+    analysis = { "overall_assessment" => "test", "research_topics" => [ "topic1" ] }
+    File.write(File.join(enhance_dir, "analysis.json"), JSON.pretty_generate(analysis))
+
+    # Write research_status.json
+    research_status = [ { "prompt" => "topic1", "status" => "pending" } ]
+    File.write(File.join(enhance_dir, "research_status.json"), JSON.pretty_generate(research_status))
+
+    if include_decisions
+      File.write(File.join(enhance_dir, "decisions.json"), JSON.pretty_generate({ "item_001" => "TODO" }))
+      File.write(File.join(enhance_dir, "audit.json"), JSON.pretty_generate({ "annotated_items" => [] }))
+    end
+
+    if include_batches
+      File.write(File.join(enhance_dir, "batches.json"),
+        JSON.pretty_generate({ "batches" => [ { "id" => "b1", "items" => [] } ] }))
+    end
+
+    # Update discovery data with enhance_resume_status
+    mutex = $pipeline.instance_variable_get(:@mutex)
+    state = $pipeline.instance_variable_get(:@state)
+    mutex.synchronize do
+      entry = state[:controllers].find { |c| c[:name] == name }
+      entry[:enhance_resume_status] = resume_status if entry
+      entry[:enhance_sidecar] = true if entry
+    end
+  end
 end

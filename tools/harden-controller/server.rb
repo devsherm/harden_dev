@@ -510,6 +510,33 @@ post "/enhance/analyze" do
   { status: "enhancing", controller: controller }.to_json
 end
 
+# Resume an enhance workflow from sidecar files (e.g. after server restart).
+# Reads enhance_resume_status from discovery data to determine where to resume.
+# Guard: :not_active — creates workflow if none exists, rejects if active.
+post "/enhance/resume" do
+  content_type :json
+  body = parse_json_body
+  controller = body["controller"]
+  halt 400, { error: "No controller specified" }.to_json if controller.nil? || controller.empty?
+
+  # Look up enhance_resume_status from discovery data
+  ctrl_data = $pipeline.find_controller_data(controller)
+  halt 404, { error: "Controller not found: #{controller}" }.to_json unless ctrl_data
+
+  resume_status = ctrl_data[:enhance_resume_status]
+  halt 409, { error: "No enhance sidecar to resume for #{controller}" }.to_json unless resume_status
+
+  ok, err = $pipeline.try_transition(controller, guard: :not_active, to: resume_status)
+  halt 409, { error: err }.to_json unless ok
+
+  begin
+    $pipeline.resume_enhance(controller, resume_status)
+    { status: "resuming", controller: controller, resume_status: resume_status }.to_json
+  rescue => e
+    halt 422, { error: $pipeline.sanitize_error(e.message) }.to_json
+  end
+end
+
 # Submit research result (manual paste) or reject a research topic.
 # Body: { controller, topic_index, action: "paste"|"reject", result: "..." (for paste) }
 post "/enhance/research" do

@@ -155,17 +155,6 @@
       font-size: 0.75rem;
     }
 
-    .sidebar-item-actions {
-      display: flex;
-      gap: 0.3rem;
-      margin-top: 0.4rem;
-    }
-
-    .sidebar-item-actions button {
-      font-size: 0.7rem;
-      padding: 0.2rem 0.5rem;
-    }
-
     .workflow-dot {
       width: 8px;
       height: 8px;
@@ -257,6 +246,55 @@
       flex-shrink: 0;
     }
 
+    .detail-action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.6rem 0;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+    }
+
+    .detail-action-bar .action-bar-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .detail-action-bar .action-bar-buttons {
+      display: flex;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .disk-state-summary {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .disk-state-summary .disk-state-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.2rem 0;
+    }
+
+    .disk-state-summary .disk-state-label {
+      color: var(--text-muted);
+    }
+
+    .disk-state-summary .disk-state-value {
+      color: var(--text);
+      font-weight: 500;
+    }
+
     .controller-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -338,7 +376,17 @@
     .mode-badge.mode-hardening { background: #6c8cff22; color: var(--accent); }
     .mode-badge.mode-enhance { background: #22c55e22; color: var(--green); }
 
-    .findings { margin-top: 0.8rem; }
+    .findings { margin-top: 0.8rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
+
+    .analysis-notes {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.6rem;
+      padding: 0.5rem 0.6rem;
+      background: var(--bg);
+      border-radius: 4px;
+      border-left: 3px solid var(--border);
+    }
 
     .finding {
       padding: 0.6rem 0;
@@ -1086,6 +1134,24 @@
       }
     }
 
+    async function resumeEnhance(name, evt) {
+      if (evt) evt.stopPropagation();
+      loadingActions[name] = 'resume_enhance';
+      render();
+      try {
+        await apiFetch('/enhance/resume', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ controller: name })
+        });
+        selectedController = name;
+        render();
+      } catch (_) {
+        delete loadingActions[name];
+        render();
+      }
+    }
+
     async function loadExistingAnalysis(name, evt) {
       if (evt) evt.stopPropagation();
       loadingActions[name] = 'load';
@@ -1113,6 +1179,11 @@
     // ── Rendering ─────────────────────────────────────────────
 
     function render() {
+      // Auto-select first controller if none selected
+      if (!selectedController && pipeline.controllers?.length) {
+        selectedController = pipeline.controllers[0].name;
+      }
+
       const app = document.getElementById('app');
       const phase = pipeline.phase;
       const isDiscovering = phase === 'idle' || phase === 'discovering';
@@ -1226,45 +1297,6 @@
         ? `<span class="risk-badge risk-${c.overall_risk}">${c.overall_risk}</span>`
         : '';
 
-      // Determine action buttons
-      let actions = '';
-      const enhanceActiveStatuses = [
-        'e_analyzing', 'e_extracting', 'e_synthesizing', 'e_auditing',
-        'e_planning_batches', 'e_applying', 'e_testing', 'e_fixing_tests',
-        'e_ci_checking', 'e_fixing_ci', 'e_verifying'
-      ];
-      const hardenActiveStatuses = ['h_analyzing', 'h_hardening', 'h_testing', 'h_fixing_tests', 'h_ci_checking', 'h_fixing_ci', 'h_verifying'];
-      const isActive = workflow && (hardenActiveStatuses.includes(workflow.status) || enhanceActiveStatuses.includes(workflow.status));
-      const loading = loadingActions[c.name];
-
-      if (loading) {
-        const label = { analyze: 'Analyzing...', load: 'Loading...', retry: 'Retrying...', enhance: 'Starting...' }[loading] || 'Working...';
-        actions = `<button class="primary" disabled>${label}</button>`;
-      } else if (!isActive) {
-        if (workflowStatus === 'h_complete' || workflowStatus === 'e_enhance_complete') {
-          // show Start Enhance (or Re-Enhance) alongside the hardening buttons
-          const enhanceLabel = workflowStatus === 'e_enhance_complete' ? 'Re-Enhance' : 'Start Enhance';
-          if (c.existing_analysis_at) {
-            actions = `
-              <button onclick="startEnhance('${escapeAttr(c.name)}', event)">${enhanceLabel}</button>
-              <button class="primary" onclick="loadExistingAnalysis('${escapeAttr(c.name)}', event)">Use Existing</button>
-              <button onclick="analyzeController('${escapeAttr(c.name)}', event)">Re-analyze</button>
-            `;
-          } else {
-            actions = `
-              <button onclick="startEnhance('${escapeAttr(c.name)}', event)">${enhanceLabel}</button>
-            `;
-          }
-        } else if (c.existing_analysis_at) {
-          actions = `
-            <button class="primary" onclick="loadExistingAnalysis('${escapeAttr(c.name)}', event)">Use Existing</button>
-            <button onclick="analyzeController('${escapeAttr(c.name)}', event)">Re-analyze</button>
-          `;
-        } else {
-          actions = `<button class="primary" onclick="analyzeController('${escapeAttr(c.name)}', event)">Analyze</button>`;
-        }
-      }
-
       // Mode indicator for workflows that have started
       const mode = workflow?.mode;
       const modeBadge = mode === 'enhance'
@@ -1283,12 +1315,118 @@
             ${renderFindingCounts(c.finding_counts)}
           </div>
           <div class="sidebar-item-meta">
-            ${renderPhaseIndicators(c.phases)}
+            ${renderPhaseIndicators(c.phases, workflow)}
             ${c.stale === true ? '<span class="stale-warning">stale</span>' : ''}
           </div>
-          ${actions ? `<div class="sidebar-item-actions">${actions}</div>` : ''}
         </div>
       `;
+    }
+
+    function renderDetailActionBar(name) {
+      const c = (pipeline.controllers || []).find(c => c.name === name);
+      const workflow = (pipeline.workflows || {})[name];
+      const workflowStatus = workflow ? workflow.status : null;
+      const loading = loadingActions[name];
+
+      const ACTIVE_STATUSES = [
+        'h_analyzing', 'h_hardening', 'h_testing', 'h_fixing_tests',
+        'h_ci_checking', 'h_fixing_ci', 'h_verifying',
+        'e_analyzing', 'e_extracting', 'e_synthesizing', 'e_auditing',
+        'e_planning_batches', 'e_applying', 'e_testing', 'e_fixing_tests',
+        'e_ci_checking', 'e_fixing_ci', 'e_verifying'
+      ];
+      const isActive = workflowStatus && ACTIVE_STATUSES.includes(workflowStatus);
+
+      let buttons = '';
+      if (loading) {
+        const label = {
+          analyze: 'Analyzing...', load: 'Loading...', enhance: 'Starting...',
+          resume_enhance: 'Resuming...', retry: 'Retrying...'
+        }[loading] || 'Working...';
+        buttons = `<button class="primary" disabled>${label}</button>`;
+      } else if (isActive) {
+        // No mode-switching buttons while active — status shown inline
+        buttons = `<span style="font-size:0.8rem;color:var(--text-muted);">${displayStatus(workflowStatus)}</span>`;
+      } else if (workflowStatus === 'e_enhance_complete') {
+        buttons = `
+          <button onclick="startEnhance('${escapeAttr(name)}')">Re-Enhance</button>
+          <button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>
+        `;
+      } else if (workflowStatus === 'h_complete' || (c && c.overall_risk === 'low')) {
+        const enhanceLabel = (c && c.enhance_sidecar) ? 'Re-Enhance' : 'Start Enhance';
+        buttons = `<button class="primary" onclick="startEnhance('${escapeAttr(name)}')">${enhanceLabel}</button>`;
+        if (c && c.existing_analysis_at) {
+          buttons += `<button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>`;
+        }
+      } else if (c && c.enhance_resume_status && !workflowStatus) {
+        // Sidecar exists from a previous run — offer resume
+        buttons = `
+          <button class="primary" onclick="resumeEnhance('${escapeAttr(name)}')">Resume Enhance</button>
+        `;
+        if (c.existing_analysis_at) {
+          buttons += `
+            <button onclick="loadExistingAnalysis('${escapeAttr(name)}')">Use Existing</button>
+            <button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>
+          `;
+        }
+      } else if (c && c.existing_analysis_at) {
+        buttons = `
+          <button class="primary" onclick="loadExistingAnalysis('${escapeAttr(name)}')">Use Existing</button>
+          <button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>
+        `;
+      } else {
+        buttons = `<button class="primary" onclick="analyzeController('${escapeAttr(name)}')">Analyze</button>`;
+      }
+
+      return `
+        <div class="detail-action-bar">
+          <div class="action-bar-status">
+            <span class="workflow-dot ${workflowStatus || 'none'}"></span>
+            ${workflowStatus ? displayStatus(workflowStatus) : 'No workflow'}
+          </div>
+          <div class="action-bar-buttons">${buttons}</div>
+        </div>
+      `;
+    }
+
+    function renderDiskStateSummary(c) {
+      if (!c) return '';
+      const rows = [];
+      if (c.overall_risk) {
+        rows.push(`<div class="disk-state-row"><span class="disk-state-label">Risk level</span><span class="disk-state-value"><span class="risk-badge risk-${c.overall_risk}">${c.overall_risk}</span></span></div>`);
+      }
+      if (c.existing_analysis_at) {
+        const age = timeAgo(c.existing_analysis_at);
+        rows.push(`<div class="disk-state-row"><span class="disk-state-label">Analysis</span><span class="disk-state-value">${age}${c.stale ? ' <span class="stale-warning">stale</span>' : ''}</span></div>`);
+      }
+      if (c.existing_hardened_at) {
+        rows.push(`<div class="disk-state-row"><span class="disk-state-label">Hardened</span><span class="disk-state-value">${timeAgo(c.existing_hardened_at)}</span></div>`);
+      }
+      if (c.existing_verified_at) {
+        rows.push(`<div class="disk-state-row"><span class="disk-state-label">Verified</span><span class="disk-state-value">${timeAgo(c.existing_verified_at)}</span></div>`);
+      }
+      if (c.enhance_resume_status) {
+        const label = displayStatus(c.enhance_resume_status);
+        rows.push(`<div class="disk-state-row"><span class="disk-state-label">Enhance</span><span class="disk-state-value">${label} (resumable)</span></div>`);
+      } else if (c.enhance_analysis_at) {
+        rows.push(`<div class="disk-state-row"><span class="disk-state-label">Enhance analysis</span><span class="disk-state-value">${timeAgo(c.enhance_analysis_at)}</span></div>`);
+      }
+      if (!rows.length) {
+        return '<div class="disk-state-summary">No previous analysis on disk.</div>';
+      }
+      return `<div class="disk-state-summary">${rows.join('')}</div>`;
+    }
+
+    function timeAgo(isoString) {
+      if (!isoString) return '';
+      const diff = Date.now() - new Date(isoString).getTime();
+      const mins = Math.floor(diff / 60000);
+      if (mins < 1) return 'just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hours = Math.floor(mins / 60);
+      if (hours < 24) return `${hours}h ago`;
+      const days = Math.floor(hours / 24);
+      return `${days}d ago`;
     }
 
     function renderDetailPanel() {
@@ -1306,7 +1444,8 @@
               ${c ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.3rem;">${c.path}</div>` : ''}
             </div>
           </div>
-          <div style="color:var(--text-muted);margin-top:1rem;">Click Analyze or Use Existing in the sidebar to start.</div>
+          ${renderDetailActionBar(selectedController)}
+          ${renderDiskStateSummary(c)}
         `;
       }
 
@@ -1898,6 +2037,7 @@
             ${promptButtons.join('')}
           </div>
         </div>
+        ${renderDetailActionBar(name)}
       `;
 
       html += `
@@ -1931,7 +2071,7 @@
             </div>
           ` : ''}
 
-          ${!isEnhanceMode && workflow.analysis?.notes ? `<div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.5rem;">${escapeHtml(workflow.analysis.notes)}</div>` : ''}
+          ${!isEnhanceMode && workflow.analysis?.notes ? `<div class="analysis-notes">${escapeHtml(workflow.analysis.notes)}</div>` : ''}
 
           ${['h_awaiting_decisions', 'h_hardened', 'h_tested', 'h_tests_failed', 'h_ci_passed', 'h_ci_failed', 'h_complete', 'e_enhance_complete'].includes(workflow.status) ? `
             <div class="ask-section">
@@ -2017,17 +2157,17 @@
       return parts.length ? `<span class="finding-counts">${parts.join(' ')}</span>` : '';
     }
 
-    function renderPhaseIndicators(phases) {
-      if (!phases) return '';
+    function renderPhaseIndicators(phases, workflow) {
+      if (!phases && !workflow) return '';
       const items = [
-        { key: 'analyzed',  label: 'analyzed' },
-        { key: 'hardened',  label: 'hardened' },
-        { key: 'tested',    label: 'tested' },
-        { key: 'ci_checked', label: 'ci' },
-        { key: 'verified',  label: 'verified' },
+        { key: 'analyzed',   label: 'analyzed',  liveKey: 'analysis' },
+        { key: 'hardened',   label: 'hardened',   liveKey: 'hardened' },
+        { key: 'tested',     label: 'tested',     liveKey: 'test_results' },
+        { key: 'ci_checked', label: 'ci',         liveKey: 'ci_results' },
+        { key: 'verified',   label: 'verified',   liveKey: 'verification' },
       ];
       return `<span class="phase-indicators">${items.map(i =>
-        phases[i.key]
+        (phases?.[i.key] || workflow?.[i.liveKey])
           ? `<span class="phase-done">${i.label}</span>`
           : `<span class="phase-pending">${i.label}</span>`
       ).join('')}</span>`;

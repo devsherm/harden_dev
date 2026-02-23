@@ -903,5 +903,89 @@ class Pipeline
     end
 
     public
+
+    # ── Resume Enhance from Sidecar ────────────────────────────
+    #
+    # Loads enhance sidecar files back into the workflow after a server
+    # restart. Sets mode to "enhance" and dispatches to the correct phase
+    # based on resume_status.
+    #
+    # Interactive statuses (e_awaiting_research, e_awaiting_decisions,
+    # e_awaiting_batch_approval) require no dispatch — the UI handles them.
+    # Active statuses dispatch to the appropriate phase method.
+    #
+    def resume_enhance(name, resume_status)
+      entry = find_controller(name)
+      source_path = entry[:full_path]
+
+      # Load sidecar files that exist
+      analysis_file = enhance_sidecar_path(source_path, "analysis.json")
+      raise "No enhance analysis sidecar for #{name}" unless File.exist?(analysis_file)
+      e_analysis = JSON.parse(File.read(analysis_file))
+
+      # Research topics from research_status.json + research results from .md files
+      research_topics = load_research_topics(source_path, e_analysis)
+
+      # Optional sidecar files (may not exist depending on how far the workflow got)
+      decisions_file = enhance_sidecar_path(source_path, "decisions.json")
+      e_decisions = File.exist?(decisions_file) ? JSON.parse(File.read(decisions_file)) : nil
+
+      audit_file = enhance_sidecar_path(source_path, "audit.json")
+      e_audit = File.exist?(audit_file) ? JSON.parse(File.read(audit_file)) : nil
+
+      batches_file = enhance_sidecar_path(source_path, "batches.json")
+      e_batches = File.exist?(batches_file) ? JSON.parse(File.read(batches_file)) : nil
+
+      # Build workflow with loaded state
+      @mutex.synchronize do
+        workflow = @state[:workflows][name] ||= build_workflow(entry)
+        workflow[:mode] = "enhance"
+        workflow[:status] = resume_status
+        workflow[:error] = nil
+        workflow[:started_at] = Time.now.iso8601
+        workflow[:e_analysis] = e_analysis
+        workflow[:research_topics] = research_topics
+        workflow[:e_decisions] = e_decisions if e_decisions
+        workflow[:e_audit] = e_audit if e_audit
+        workflow[:e_batches] = e_batches if e_batches
+      end
+
+      # Dispatch based on resume_status
+      case resume_status
+      when "e_awaiting_research", "e_awaiting_decisions", "e_awaiting_batch_approval"
+        # Interactive — no background dispatch needed, UI handles these
+      when "e_extracting"
+        safe_thread(workflow_name: name) { run_extraction_chain(name) }
+      when "e_applying", "e_testing", "e_ci_checking"
+        safe_thread(workflow_name: name) { run_batch_execution(name) }
+      end
+    end
+
+    private
+
+    # Load research topics from sidecar, matching results from .md files.
+    def load_research_topics(source_path, e_analysis)
+      research_status_file = enhance_sidecar_path(source_path, "research_status.json")
+      raw_topics = e_analysis["research_topics"] || []
+
+      if File.exist?(research_status_file)
+        statuses = JSON.parse(File.read(research_status_file))
+        statuses.map do |entry|
+          prompt = entry["prompt"]
+          status = entry["status"]
+          result = nil
+          if status == "completed"
+            slug = topic_slug(prompt)
+            md_path = enhance_sidecar_path(source_path, File.join("research", "#{slug}.md"))
+            result = File.read(md_path) if File.exist?(md_path)
+          end
+          { prompt: prompt, status: status, result: result }
+        end
+      else
+        raw_topics.map { |t| { prompt: t, status: "pending", result: nil } }
+      end
+    end
+
+    public
   end
 end

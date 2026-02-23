@@ -73,6 +73,10 @@ class Pipeline
     @mutex.synchronize { @state[:workflows][name]&.[](key) }
   end
 
+  def find_controller_data(name)
+    @mutex.synchronize { @state[:controllers]&.find { |c| c[:name] == name } }
+  end
+
   # Atomically verify guard condition and transition workflow status.
   # For :not_active guard, creates the workflow if it doesn't exist.
   # Returns [true, nil] on success, [false, error_string] on failure.
