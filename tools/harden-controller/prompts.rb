@@ -379,7 +379,10 @@ module Prompts
           }
         ],
         "research_topics": [
-          "A specific, actionable research question or topic prompt suitable for web search or Claude research (e.g., 'Rails caching patterns for N+1 prevention in index actions')"
+          {
+            "prompt": "A specific, actionable research question or topic prompt suitable for web search or Claude research (e.g., 'Rails caching patterns for N+1 prevention in index actions')",
+            "scope": "controller|module|app"
+          }
         ]
       }
     PROMPT

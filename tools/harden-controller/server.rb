@@ -548,7 +548,7 @@ post "/enhance/research" do
   action       = body["action"]
   halt 400, { error: "No controller specified" }.to_json if controller.nil? || controller.empty?
   halt 400, { error: "topic_index required" }.to_json if topic_index.nil?
-  halt 400, { error: "action must be 'paste' or 'reject'" }.to_json unless %w[paste reject].include?(action)
+  halt 400, { error: "action must be 'paste', 'reject', or 'unreject'" }.to_json unless %w[paste reject unreject].include?(action)
 
   case action
   when "paste"
@@ -559,6 +559,9 @@ post "/enhance/research" do
   when "reject"
     $pipeline.reject_research_topic(controller, topic_index.to_i)
     { status: "topic_rejected", controller: controller, topic_index: topic_index }.to_json
+  when "unreject"
+    $pipeline.unreject_research_topic(controller, topic_index.to_i)
+    { status: "topic_unrejected", controller: controller, topic_index: topic_index }.to_json
   end
 end
 

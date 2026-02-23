@@ -1510,6 +1510,23 @@
       }
     }
 
+    async function enhanceUnrejectTopic(name, topicIndex) {
+      loadingActions[`${name}_research_${topicIndex}`] = true;
+      render();
+      try {
+        await apiFetch('/enhance/research', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ controller: name, topic_index: topicIndex, action: 'unreject' })
+        });
+      } catch (_) {
+        // error shown via toast
+      } finally {
+        delete loadingActions[`${name}_research_${topicIndex}`];
+        render();
+      }
+    }
+
     function setEnhanceItemDecision(name, itemId, decision) {
       const cs = getCtrlState(name);
       if (!cs.enhanceDecisions) cs.enhanceDecisions = {};
@@ -1640,12 +1657,16 @@
             const topicClass = t.status === 'completed' ? 'completed-topic' : (t.status === 'rejected' ? 'rejected-topic' : '');
             const statusClass = `topic-status-${t.status}`;
             const statusLabel = t.status === 'researching' ? 'in progress' : t.status;
+            const scope = t.scope;
 
             return `
               <div class="research-topic ${topicClass}">
                 <div class="research-topic-header">
                   <div class="research-topic-prompt">${escapeHtml(t.prompt)}</div>
-                  <span class="research-topic-status ${statusClass}">${statusLabel}</span>
+                  <div style="display:flex;align-items:center;gap:0.4rem;flex-shrink:0;">
+                    ${scope ? `<span class="scope-badge scope-${scope}">${scope}</span>` : ''}
+                    <span class="research-topic-status ${statusClass}">${statusLabel}</span>
+                  </div>
                 </div>
                 ${!isTerminal ? `
                   <div class="research-topic-actions">
@@ -1669,6 +1690,15 @@
                       onclick="enhancePasteResearch('${escapeAttr(name)}', ${i})"
                       ${isLoading ? 'disabled' : ''}>
                       Submit Paste
+                    </button>
+                  </div>
+                ` : ''}
+                ${t.status === 'rejected' ? `
+                  <div style="margin-top:0.3rem;">
+                    <button class="small"
+                      onclick="enhanceUnrejectTopic('${escapeAttr(name)}', ${i})"
+                      ${isLoading ? 'disabled' : ''}>
+                      ${isLoading ? 'Restoring...' : 'Restore'}
                     </button>
                   </div>
                 ` : ''}

@@ -53,8 +53,15 @@ class Pipeline
         write_enhance_sidecar(source_path, "analysis.json", JSON.pretty_generate(parsed))
 
         # Build research topics array from parsed response
+        # Topics may be objects { "prompt": "...", "scope": "..." } or plain strings (legacy)
         raw_topics = parsed["research_topics"] || []
-        research_topics = raw_topics.map { |t| { prompt: t, status: "pending", result: nil } }
+        research_topics = raw_topics.map do |t|
+          if t.is_a?(Hash)
+            { prompt: t["prompt"], scope: t["scope"], status: "pending", result: nil }
+          else
+            { prompt: t, scope: nil, status: "pending", result: nil }
+          end
+        end
 
         @mutex.synchronize do
           wf = @state[:workflows][name]
@@ -183,6 +190,22 @@ class Pipeline
       check_research_completion(name, source_path)
     end
 
+    # Un-reject a research topic: revert to pending.
+    # Only valid when workflow is still in e_awaiting_research.
+    def unreject_research_topic(name, topic_index)
+      source_path = nil
+      @mutex.synchronize do
+        wf = @state[:workflows][name]
+        return unless wf && wf[:status] == "e_awaiting_research"
+        topics = wf[:research_topics]
+        return unless topics && topics[topic_index] && topics[topic_index][:status] == "rejected"
+        topics[topic_index][:status] = "pending"
+        source_path = wf[:full_path]
+      end
+
+      write_research_status(source_path, name)
+    end
+
     # API research path: mark topic as researching, fire background thread.
     # On success: completed + store result + write MD + check completion.
     # On failure: revert to pending + log error (do NOT fail the whole workflow).
@@ -273,7 +296,7 @@ class Pipeline
         wf = @state[:workflows][name]
         wf ? wf[:research_topics].dup : []
       end
-      statuses = topics.map { |t| { prompt: t[:prompt], status: t[:status] } }
+      statuses = topics.map { |t| { prompt: t[:prompt], scope: t[:scope], status: t[:status] } }
       write_enhance_sidecar(source_path, "research_status.json", JSON.pretty_generate(statuses))
     rescue => e
       @mutex.synchronize { add_error("Failed to write research_status.json for #{name}: #{e.message}", controller: name) }
@@ -974,16 +997,24 @@ class Pipeline
         statuses.map do |entry|
           prompt = entry["prompt"]
           status = entry["status"]
+          scope = entry["scope"]
           result = nil
           if status == "completed"
             slug = topic_slug(prompt)
             md_path = enhance_sidecar_path(source_path, File.join("research", "#{slug}.md"))
             result = File.read(md_path) if File.exist?(md_path)
           end
-          { prompt: prompt, status: status, result: result }
+          { prompt: prompt, scope: scope, status: status, result: result }
         end
       else
-        raw_topics.map { |t| { prompt: t, status: "pending", result: nil } }
+        # Legacy: raw_topics may be strings or objects
+        raw_topics.map do |t|
+          if t.is_a?(Hash)
+            { prompt: t["prompt"], scope: t["scope"], status: "pending", result: nil }
+          else
+            { prompt: t, scope: nil, status: "pending", result: nil }
+          end
+        end
       end
     end
 
