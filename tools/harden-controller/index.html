@@ -1352,22 +1352,21 @@
           <button onclick="startEnhance('${escapeAttr(name)}')">Re-Enhance</button>
           <button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>
         `;
+      } else if (c && c.enhance_resume_status && !workflowStatus) {
+        // Sidecar exists from a previous run — offer resume (checked before
+        // h_complete/low-risk so resumable state takes priority)
+        buttons = `
+          <button class="primary" onclick="resumeEnhance('${escapeAttr(name)}')">Resume Enhance</button>
+          <button onclick="startEnhance('${escapeAttr(name)}')">Re-Enhance</button>
+        `;
+        if (c.existing_analysis_at) {
+          buttons += `<button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>`;
+        }
       } else if (workflowStatus === 'h_complete' || (c && c.overall_risk === 'low')) {
         const enhanceLabel = (c && c.enhance_sidecar) ? 'Re-Enhance' : 'Start Enhance';
         buttons = `<button class="primary" onclick="startEnhance('${escapeAttr(name)}')">${enhanceLabel}</button>`;
         if (c && c.existing_analysis_at) {
           buttons += `<button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>`;
-        }
-      } else if (c && c.enhance_resume_status && !workflowStatus) {
-        // Sidecar exists from a previous run — offer resume
-        buttons = `
-          <button class="primary" onclick="resumeEnhance('${escapeAttr(name)}')">Resume Enhance</button>
-        `;
-        if (c.existing_analysis_at) {
-          buttons += `
-            <button onclick="loadExistingAnalysis('${escapeAttr(name)}')">Use Existing</button>
-            <button onclick="analyzeController('${escapeAttr(name)}')">Re-analyze</button>
-          `;
         }
       } else if (c && c.existing_analysis_at) {
         buttons = `
